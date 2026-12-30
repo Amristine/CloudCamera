@@ -51,8 +51,9 @@ Enable RLS on exposed tables. Every query and policy must enforce ownership thro
 - The API signs 10-minute, object-specific R2 PUT URLs. Object keys are generated from the authenticated user ID, recording ID, and segment sequence.
 - The completion endpoint checks the R2 object with HEAD and verifies the expected byte size before returning a verified result.
 - The mobile app persists Supabase sessions, supports email/password sign-up and sign-in, and uploads local MP4 files as raw binary PUT requests using React Native FS.
+- Completed segments trigger uploads when configured; NetInfo connectivity events retry queued segments after the network returns, and a manual sync action is available.
 - Local segment files are only deleted after R2 verification and a successful local manifest update to `verified`.
-- End-to-end upload is not yet tested; R2 credentials, Supabase project configuration, and API deployment are required.
+- End-to-end upload is not yet tested; R2 credentials, Supabase project configuration, and API deployment are required. Retries currently run while the app is active, not as a guaranteed background job after the app is killed.
 
 ## Current implementation status
 
