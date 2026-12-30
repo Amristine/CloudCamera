@@ -51,7 +51,9 @@ Enable RLS on exposed tables. Every query and policy must enforce ownership thro
 - VisionCamera v5 preview and local start/stop recording controls are implemented in the app screen.
 - Recording target is 1920×1080 at 30 FPS with audio; devices may negotiate a lower supported configuration.
 - The camera screen now rotates VisionCamera recorders at a 30-second `maxDuration` boundary. Each completed MP4 is saved under the app-private documents directory.
-- `src/lib/segmentStore.ts` writes a JSON manifest containing each completed segment's sequence, path, byte size, timestamp, and `pending_upload` status.
+- `src/lib/segmentStore.ts` writes a JSON manifest containing each completed segment's sequence, path, byte size, timestamp, and upload status.
+- The local queue scanner recovers pending, failed, and interrupted-upload entries from recording manifests.
+- A guarded delete helper only removes a segment after its manifest status has been set to `verified`.
 - This is an experimental segmented-recording prototype, not yet proven gapless. Each recorder is finalized before the next starts, so transitions may introduce dropped frames or audio gaps.
 - Cloud upload, retry processing, playback stitching, and offline recovery are not implemented.
 
@@ -59,7 +61,7 @@ Enable RLS on exposed tables. Every query and policy must enforce ownership thro
 
 1. Create a recording metadata row.
 2. Native recorder rotates through finalized 30-second MP4 segments (prototype only; transition gaps must be measured).
-3. Persist each segment and its queue metadata locally before attempting upload.
+3. Persist each segment and its queue metadata locally before attempting upload. (Local queue scanner and state transitions are implemented; the uploader is pending.)
 4. Request a short-lived, object-specific upload URL from the trusted backend.
 5. Upload directly to R2; do not proxy large video bodies through the app server.
 6. Confirm the upload with object size and checksum.
