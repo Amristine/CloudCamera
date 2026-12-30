@@ -4,7 +4,7 @@
 
 Cloudora is a mobile-first cloud camera designed to keep recording when a phone is running low on storage. It records video, uploads media reliably, temporarily queues data when connectivity is interrupted, and lets users access their recordings later.
 
-> **MVP status:** Initial Expo app scaffold and camera preview. Cloud recording and uploads are not implemented yet.
+> **MVP status:** Native camera preview and local video recording controls are scaffolded. Cloud uploads, chunking, and offline recovery are not implemented yet.
 
 ## Product goal
 
@@ -56,8 +56,10 @@ npm run typecheck
 
 - Expo app entry point and Cloudora app configuration.
 - Camera and microphone permission descriptions for Android and iOS.
-- VisionCamera preview screen with camera permission handling.
-- Native camera preview only; recording controls, chunking, buffering, and cloud upload are still to be implemented.
+- VisionCamera v5 camera preview with camera and microphone permission handling.
+- Local video recording with start/stop controls, elapsed timer, and saved file path.
+- 1080p / 30 FPS recording target (actual negotiated resolution depends on device capabilities).
+- Recordings are currently saved locally; no cloud upload or offline queue exists yet.
 
 ## Reliability principles
 
@@ -72,7 +74,8 @@ npm run typecheck
 ## Initial development milestones
 
 - [ ] Run the camera preview on a physical Android device.
-- [ ] Validate native camera recording on Android.
+- [x] Add native camera recording controls and local file output.
+- [ ] Run and validate native camera recording on a physical Android device.
 - [ ] Confirm supported codec/container and resolution on test devices.
 - [ ] Prototype segment generation without gaps or audio discontinuities.
 - [ ] Implement a persistent local segment queue.
