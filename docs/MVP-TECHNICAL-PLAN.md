@@ -45,6 +45,15 @@ Next.js web dashboard
 
 Enable RLS on exposed tables. Every query and policy must enforce ownership through the authenticated user, not client-supplied user IDs.
 
+## Cloud upload implementation
+
+- `server/` contains a Node.js/Express API that validates Supabase access tokens with Auth.
+- The API signs 10-minute, object-specific R2 PUT URLs. Object keys are generated from the authenticated user ID, recording ID, and segment sequence.
+- The completion endpoint checks the R2 object with HEAD and verifies the expected byte size before returning a verified result.
+- The mobile app persists Supabase sessions, supports email/password sign-up and sign-in, and uploads local MP4 files as raw binary PUT requests using React Native FS.
+- Local segment files are only deleted after R2 verification and a successful local manifest update to `verified`.
+- End-to-end upload is not yet tested; R2 credentials, Supabase project configuration, and API deployment are required.
+
 ## Current implementation status
 
 - Expo / React Native TypeScript application scaffold is in place.
