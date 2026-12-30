@@ -118,7 +118,7 @@ export function CameraScreen() {
     setIsStopping(false);
     setStatusMessage(
       status === 'completed'
-        ? `Recording saved · ${segmentCount} segment(s)`
+        ? 'Recording saved locally'
         : 'Recording interrupted · saved segments were kept',
     );
   };
