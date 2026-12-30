@@ -27,6 +27,7 @@ export type UploadProgress = {
 };
 
 const apiBaseUrl = process.env.EXPO_PUBLIC_CLOUDORA_API_URL?.replace(/\/$/, '');
+export const isUploadConfigured = Boolean(apiBaseUrl && supabase);
 
 async function getAccessToken() {
   if (!supabase) {
