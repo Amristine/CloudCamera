@@ -73,7 +73,7 @@ export function CameraScreen() {
           <Text style={styles.tagline}>Capture without limits.</Text>
         </View>
         <View style={styles.qualityPill}>
-          <Text style={styles.qualityText}>1080p · 30 FPS</Text>
+          <Text style={styles.qualityText}>1080p target</Text>
         </View>
       </View>
 
