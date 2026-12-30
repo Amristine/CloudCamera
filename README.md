@@ -82,8 +82,8 @@ npm run typecheck
 - 1080p / 30 FPS recording target (actual negotiated resolution depends on device capabilities).
 - Segmentation is experimental: restarting a recorder may introduce a short gap. It must be measured on physical devices before being treated as continuous capture.
 - R2 presigned upload API and mobile upload queue are implemented in code but require Supabase/R2 credentials and a deployed API before end-to-end use.
-- Automatic upload is attempted after each completed segment when cloud configuration is present; a manual retry button is also available.
-- Cloud queue retries are currently user/app-triggered, not a guaranteed OS background task. Media stitching and complete playback are not implemented yet.
+- Automatic upload is attempted after each completed segment and when network connectivity returns; a manual retry button is also available.
+- Cloud queue retries run while the app is active and on connectivity restoration; they are not a guaranteed OS background task. Media stitching and complete playback are not implemented yet.
 
 ## Reliability principles
 
