@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import NetInfo from '@react-native-community/netinfo';
 import {
   ActivityIndicator,
   Linking,
@@ -77,6 +78,25 @@ export function CameraScreen() {
 
   useEffect(() => {
     void refreshPendingCount();
+  }, []);
+
+  useEffect(() => {
+    if (!isUploadConfigured) return;
+
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      const online = state.isConnected && state.isInternetReachable !== false;
+      if (!online) return;
+
+      void uploadPendingSegments()
+        .then(refreshPendingCount)
+        .catch((error) => {
+          // Keep queued media on-device; the next connectivity event or manual
+          // sync action can retry it.
+          console.warn('Cloudora reconnect sync could not start:', error);
+        });
+    });
+
+    return unsubscribe;
   }, []);
 
   useEffect(() => {
