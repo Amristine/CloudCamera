@@ -50,12 +50,15 @@ Enable RLS on exposed tables. Every query and policy must enforce ownership thro
 - Expo / React Native TypeScript application scaffold is in place.
 - VisionCamera v5 preview and local start/stop recording controls are implemented in the app screen.
 - Recording target is 1920×1080 at 30 FPS with audio; devices may negotiate a lower supported configuration.
-- Local recording is a single finalized file at this stage. Segmented capture, durable queueing, cloud upload, and recovery are not implemented.
+- The camera screen now rotates VisionCamera recorders at a 30-second `maxDuration` boundary. Each completed MP4 is saved under the app-private documents directory.
+- `src/lib/segmentStore.ts` writes a JSON manifest containing each completed segment's sequence, path, byte size, timestamp, and `pending_upload` status.
+- This is an experimental segmented-recording prototype, not yet proven gapless. Each recorder is finalized before the next starts, so transitions may introduce dropped frames or audio gaps.
+- Cloud upload, retry processing, playback stitching, and offline recovery are not implemented.
 
 ## Upload protocol
 
 1. Create a recording metadata row.
-2. Native recorder continuously captures media and emits/finalizes segments according to a tested container strategy.
+2. Native recorder rotates through finalized 30-second MP4 segments (prototype only; transition gaps must be measured).
 3. Persist each segment and its queue metadata locally before attempting upload.
 4. Request a short-lived, object-specific upload URL from the trusted backend.
 5. Upload directly to R2; do not proxy large video bodies through the app server.
@@ -71,7 +74,7 @@ Enable RLS on exposed tables. Every query and policy must enforce ownership thro
 - Never remove an unverified segment to make room. Warn the user and apply an explicit safe stop policy if local storage approaches a critical threshold.
 - OS background restrictions mean continuous camera recording while backgrounded is not guaranteed, particularly on iOS.
 - Periodic data chunks are not necessarily independently playable MP4 files. Validate timestamps, keyframes, audio continuity, codec/container compatibility, and final assembly.
-- Avoid restarting the camera every few seconds; it can introduce gaps and initialization overhead.
+- Avoid very short recorder rotations; the current 30-second rotation is a testable prototype and may still introduce gaps and initialization overhead.
 - Start Android-first for the technical proof of concept, while keeping platform-specific camera and file handling behind interfaces.
 
 ## Test matrix
