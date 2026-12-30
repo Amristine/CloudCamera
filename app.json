@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Cloudora",
+    "slug": "cloudora",
+    "scheme": "cloudora",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "Cloudora uses your camera to capture video recordings.",
+        "NSMicrophoneUsageDescription": "Cloudora uses your microphone to record audio with your videos."
+      }
+    },
+    "android": {
+      "permissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
+      ]
+    }
+  }
+}
