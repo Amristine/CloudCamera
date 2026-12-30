@@ -45,6 +45,13 @@ Next.js web dashboard
 
 Enable RLS on exposed tables. Every query and policy must enforce ownership through the authenticated user, not client-supplied user IDs.
 
+## Current implementation status
+
+- Expo / React Native TypeScript application scaffold is in place.
+- VisionCamera v5 preview and local start/stop recording controls are implemented in the app screen.
+- Recording target is 1920×1080 at 30 FPS with audio; devices may negotiate a lower supported configuration.
+- Local recording is a single finalized file at this stage. Segmented capture, durable queueing, cloud upload, and recovery are not implemented.
+
 ## Upload protocol
 
 1. Create a recording metadata row.
