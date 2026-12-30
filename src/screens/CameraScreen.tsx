@@ -20,6 +20,7 @@ import {
   finishRecordingSession,
   getSegmentFilePath,
   saveCompletedSegment,
+  listPendingSegments,
   type RecordingSession,
 } from '../lib/segmentStore';
 
@@ -60,6 +61,19 @@ export function CameraScreen() {
 
   const hasPermissions =
     cameraPermission.hasPermission && microphonePermission.hasPermission;
+
+  const refreshPendingCount = async () => {
+    try {
+      const pending = await listPendingSegments();
+      setPendingUploadCount(pending.length);
+    } catch {
+      // Keep the camera usable if local queue inspection fails.
+    }
+  };
+
+  useEffect(() => {
+    void refreshPendingCount();
+  }, []);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -189,6 +203,7 @@ export function CameraScreen() {
     try {
       const segment = await saveCompletedSegment(session, sequence, filePath);
       setSegmentCount(sequence);
+      await refreshPendingCount();
       setStatusMessage(
         `Saved segment ${sequence} · ${(segment.sizeBytes / (1024 * 1024)).toFixed(1)} MB`,
       );
@@ -402,7 +417,9 @@ export function CameraScreen() {
             : 'Tap the red button to start segmented local recording.'}
         </Text>
         <Text style={styles.cloudNote}>
-          Upload queue and cloud sync are the next milestone.
+          {pendingUploadCount > 0
+            ? `${pendingUploadCount} segment(s) safely waiting for cloud upload`
+            : 'Cloud upload is not configured yet.'}
         </Text>
       </View>
     </View>
