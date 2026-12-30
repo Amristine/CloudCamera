@@ -57,6 +57,9 @@ export function CameraScreen() {
   const [isStopping, setIsStopping] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
   const [segmentCount, setSegmentCount] = useState(0);
+  const [pendingUploadCount, setPendingUploadCount] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<UploadProgress | null>(null);
   const [statusMessage, setStatusMessage] = useState('Camera preview ready');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
