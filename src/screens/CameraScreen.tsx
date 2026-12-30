@@ -23,6 +23,7 @@ import {
   listPendingSegments,
   type RecordingSession,
 } from '../lib/segmentStore';
+import { uploadPendingSegments, type UploadProgress } from '../lib/uploadManager';
 
 const SEGMENT_DURATION_SECONDS = 30;
 
@@ -86,6 +87,31 @@ export function CameraScreen() {
 
     return () => clearInterval(timer);
   }, [isRecording]);
+
+  const handleUploadPending = async () => {
+    if (isUploading || isRecording) return;
+
+    try {
+      setIsUploading(true);
+      setErrorMessage(null);
+      setStatusMessage('Uploading pending segments…');
+
+      const result = await uploadPendingSegments(setUploadProgress);
+      await refreshPendingCount();
+      setStatusMessage(
+        result.remaining === 0
+          ? 'All queued segments uploaded and verified'
+          : `${result.remaining} segment(s) still need upload`,
+      );
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error ? error.message : 'Could not upload pending segments.',
+      );
+    } finally {
+      setIsUploading(false);
+      setUploadProgress(null);
+    }
+  };
 
   const handleRequestPermissions = async () => {
     try {
@@ -416,6 +442,32 @@ export function CameraScreen() {
             ? 'Completed segments are saved on this device.'
             : 'Tap the red button to start segmented local recording.'}
         </Text>
+        {!isRecording && pendingUploadCount > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            onPress={handleUploadPending}
+            disabled={isUploading}
+            style={({ pressed }) => [
+              styles.syncButton,
+              pressed && styles.buttonPressed,
+              isUploading && styles.disabledButton,
+            ]}
+          >
+            {isUploading ? (
+              <ActivityIndicator color="#06281B" />
+            ) : (
+              <Text style={styles.syncButtonText}>
+                Upload {pendingUploadCount} pending segment(s)
+              </Text>
+            )}
+          </Pressable>
+        ) : null}
+        {isUploading && uploadProgress ? (
+          <Text style={styles.uploadProgress}>
+            Uploading {uploadProgress.completed} of {uploadProgress.total}
+            {uploadProgress.currentFile ? ` · ${uploadProgress.currentFile}` : ''}
+          </Text>
+        ) : null}
         <Text style={styles.cloudNote}>
           {pendingUploadCount > 0
             ? `${pendingUploadCount} segment(s) safely waiting for cloud upload`
@@ -545,6 +597,26 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 18,
     textAlign: 'center',
+  },
+  syncButton: {
+    minHeight: 42,
+    borderRadius: 12,
+    backgroundColor: '#A7F3D0',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 16,
+    paddingHorizontal: 14,
+  },
+  syncButtonText: {
+    color: '#06281B',
+    fontSize: 12,
+    fontWeight: '800',
+  },
+  uploadProgress: {
+    color: '#A7F3D0',
+    fontSize: 10,
+    textAlign: 'center',
+    marginTop: 8,
   },
   cloudNote: {
     color: '#7E8998',
