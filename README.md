@@ -24,9 +24,25 @@ Make it easier to capture important moments without relying on large amounts of 
 - **Camera:** VisionCamera v5 (AVFoundation on iOS, CameraX on Android)
 - **Local file storage:** react-native-fs (app-private documents directory)
 - **Authentication and metadata:** Supabase Auth + PostgreSQL
+- **Upload API:** Node.js + Express in `server/` (Supabase token verification + R2 presigned URLs)
 - **Object storage:** Cloudflare R2
 - **Web dashboard:** Next.js
 - **Hosting:** Vercel
+
+## Cloud upload setup
+
+The mobile app uses Supabase email/password authentication. The upload API in `server/` verifies the user's access token, creates a user-scoped R2 presigned PUT URL, and verifies the uploaded object's size before the app marks a segment as verified.
+
+1. Create a Supabase project and enable email/password authentication.
+2. Create a private Cloudflare R2 bucket and an R2 API token scoped to that bucket with Object Read & Write permission.
+3. Copy `server/.env.example` to `server/.env` and set the Supabase URL/anon key plus the R2 account ID, access key, secret key, and bucket name.
+4. Deploy the Node API from the `server/` directory to a Node-compatible host and set those server environment variables there.
+5. Copy the root `.env.example` to `.env` and set the public Supabase URL, public anon key, and deployed upload API URL.
+6. Rebuild the native app after changing Expo public environment variables.
+
+Never put R2 access keys or a Supabase service-role key in the mobile app. The app only receives short-lived, object-specific presigned upload URLs.
+
+The mobile uploader uses React Native FS binary-stream PUT uploads. It only removes a local segment after the API confirms the object exists in R2 with the expected byte size and the local manifest is marked `verified`.
 
 ## Local setup
 
@@ -56,6 +72,7 @@ npm run typecheck
 ## Current implementation
 
 - Expo app entry point and Cloudora app configuration.
+- Supabase email/password sign-up and sign-in screen with persisted mobile sessions.
 - Camera and microphone permission descriptions for Android and iOS.
 - VisionCamera v5 camera preview with camera and microphone permission handling.
 - Local video recording in automatically finalized 30-second files using VisionCamera recorder `maxDuration`.
@@ -64,7 +81,9 @@ npm run typecheck
 - Segment deletion is guarded: the storage helper refuses to delete a file unless its manifest state is `verified`.
 - 1080p / 30 FPS recording target (actual negotiated resolution depends on device capabilities).
 - Segmentation is experimental: restarting a recorder may introduce a short gap. It must be measured on physical devices before being treated as continuous capture.
-- Cloud upload, queue retries, media stitching, and offline recovery are not implemented yet.
+- R2 presigned upload API and mobile upload queue are implemented in code but require Supabase/R2 credentials and a deployed API before end-to-end use.
+- Automatic upload is attempted after each completed segment when cloud configuration is present; a manual retry button is also available.
+- Cloud queue retries are currently user/app-triggered, not a guaranteed OS background task. Media stitching and complete playback are not implemented yet.
 
 ## Reliability principles
 
