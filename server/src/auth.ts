@@ -20,7 +20,7 @@ export async function requireUser(
   next: NextFunction,
 ) {
   const authorization = req.header('authorization');
-  const match = authorization?.match(/^Bearer\\s+(.+)$/i);
+  const match = authorization?.match(/^Bearer\s+(.+)$/i);
 
   if (!match) {
     res.status(401).json({ error: 'Missing bearer access token.' });
