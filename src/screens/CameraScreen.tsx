@@ -23,7 +23,7 @@ import {
   listPendingSegments,
   type RecordingSession,
 } from '../lib/segmentStore';
-import { uploadPendingSegments, type UploadProgress } from '../lib/uploadManager';
+import { isUploadConfigured, uploadPendingSegments, type UploadProgress } from '../lib/uploadManager';
 
 const SEGMENT_DURATION_SECONDS = 30;
 
@@ -233,6 +233,13 @@ export function CameraScreen() {
       const segment = await saveCompletedSegment(session, sequence, filePath);
       setSegmentCount(sequence);
       await refreshPendingCount();
+      if (isUploadConfigured) {
+        void uploadPendingSegments()
+          .then(refreshPendingCount)
+          .catch((error) => {
+            setErrorMessage(error instanceof Error ? error.message : 'Cloud upload could not start.');
+          });
+      }
       setStatusMessage(
         `Saved segment ${sequence} · ${(segment.sizeBytes / (1024 * 1024)).toFixed(1)} MB`,
       );
