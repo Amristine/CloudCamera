@@ -59,7 +59,9 @@ npm run typecheck
 - Camera and microphone permission descriptions for Android and iOS.
 - VisionCamera v5 camera preview with camera and microphone permission handling.
 - Local video recording in automatically finalized 30-second files using VisionCamera recorder `maxDuration`.
-- A JSON manifest in the app-private documents directory records completed segment paths, sizes, sequence numbers, and pending-upload status.
+- A JSON manifest in the app-private documents directory records completed segment paths, sizes, sequence numbers, and upload states.
+- A local queue scanner can recover pending, failed, or interrupted-upload segments from manifests after an app restart.
+- Segment deletion is guarded: the storage helper refuses to delete a file unless its manifest state is `verified`.
 - 1080p / 30 FPS recording target (actual negotiated resolution depends on device capabilities).
 - Segmentation is experimental: restarting a recorder may introduce a short gap. It must be measured on physical devices before being treated as continuous capture.
 - Cloud upload, queue retries, media stitching, and offline recovery are not implemented yet.
@@ -83,7 +85,8 @@ npm run typecheck
 - [x] Add an experimental 30-second segment recorder and local manifest.
 - [ ] Measure gaps/audio continuity between segments on physical devices.
 - [ ] Decide whether to keep recorder rotation or build a native segmented muxer.
-- [ ] Implement a persistent local segment queue.
+- [x] Implement persistent local segment queue scanning and upload-state transitions.
+- [ ] Connect the queue to an authenticated upload worker and R2 presigned URLs.
 - [ ] Upload segments to R2 using short-lived, scoped upload authorization.
 - [ ] Resume failed/pending uploads and verify server-side checksums.
 - [ ] Store recording/segment metadata in Supabase with Row Level Security.
