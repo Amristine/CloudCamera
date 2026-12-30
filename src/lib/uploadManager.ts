@@ -138,7 +138,7 @@ async function uploadOneSegment(segment: PendingSegment, token: string) {
   }
 }
 
-export async function uploadPendingSegments(
+async function runPendingUploads(
   onProgress?: (progress: UploadProgress) => void,
 ) {
   const token = await getAccessToken();
@@ -172,4 +172,19 @@ export async function uploadPendingSegments(
     attempted: pending.length,
     remaining: remaining.length,
   };
+}
+
+
+let activeUpload: Promise<{ attempted: number; remaining: number }> | null = null;
+
+export function uploadPendingSegments(
+  onProgress?: (progress: UploadProgress) => void,
+) {
+  if (activeUpload) return activeUpload;
+
+  activeUpload = runPendingUploads(onProgress).finally(() => {
+    activeUpload = null;
+  });
+
+  return activeUpload;
 }
