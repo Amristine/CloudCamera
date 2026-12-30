@@ -15,6 +15,15 @@ import {
   useVideoOutput,
 } from 'react-native-vision-camera';
 import type { Recorder } from 'react-native-vision-camera';
+import {
+  createRecordingSession,
+  finishRecordingSession,
+  getSegmentFilePath,
+  saveCompletedSegment,
+  type RecordingSession,
+} from '../lib/segmentStore';
+
+const SEGMENT_DURATION_SECONDS = 30;
 
 function formatDuration(totalSeconds: number) {
   const minutes = Math.floor(totalSeconds / 60).toString().padStart(2, '0');
@@ -35,6 +44,9 @@ export function CameraScreen() {
   const microphonePermission = useMicrophonePermission();
 
   const recorderRef = useRef<Recorder | null>(null);
+  const sessionRef = useRef<RecordingSession | null>(null);
+  const nextSequenceRef = useRef(1);
+  const stopRequestedRef = useRef(false);
   const recordingStartedAtRef = useRef<number>(0);
 
   const [requestingPermission, setRequestingPermission] = useState(false);
@@ -42,8 +54,8 @@ export function CameraScreen() {
   const [isStarting, setIsStarting] = useState(false);
   const [isStopping, setIsStopping] = useState(false);
   const [elapsedSeconds, setElapsedSeconds] = useState(0);
+  const [segmentCount, setSegmentCount] = useState(0);
   const [statusMessage, setStatusMessage] = useState('Camera preview ready');
-  const [savedVideoPath, setSavedVideoPath] = useState<string | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const hasPermissions =
@@ -82,70 +94,177 @@ export function CameraScreen() {
     }
   };
 
+  const finishCurrentSession = async (status: 'completed' | 'failed') => {
+    const session = sessionRef.current;
+
+    if (session) {
+      try {
+        await finishRecordingSession(session, status);
+      } catch (error) {
+        setErrorMessage(
+          error instanceof Error
+            ? `Could not save recording manifest: ${error.message}`
+            : 'Could not save recording manifest.',
+        );
+        status = 'failed';
+      }
+    }
+
+    recorderRef.current = null;
+    sessionRef.current = null;
+    stopRequestedRef.current = false;
+    setIsRecording(false);
+    setIsStarting(false);
+    setIsStopping(false);
+    setStatusMessage(
+      status === 'completed'
+        ? `Recording saved · ${segmentCount} segment(s)`
+        : 'Recording interrupted · saved segments were kept',
+    );
+  };
+
+  const startNextSegment = async () => {
+    const session = sessionRef.current;
+
+    if (!session || stopRequestedRef.current) {
+      await finishCurrentSession('completed');
+      return;
+    }
+
+    const sequence = nextSequenceRef.current;
+    nextSequenceRef.current += 1;
+
+    try {
+      const filePath = getSegmentFilePath(session, sequence);
+      const recorder = await videoOutput.createRecorder({
+        filePath,
+        maxDuration: SEGMENT_DURATION_SECONDS,
+      });
+
+      if (stopRequestedRef.current) {
+        await finishCurrentSession('completed');
+        return;
+      }
+
+      recorderRef.current = recorder;
+
+      await recorder.startRecording(
+        (completedPath, reason) => {
+          void handleSegmentFinished(completedPath, reason, sequence);
+        },
+        (error) => {
+          recorderRef.current = null;
+          setErrorMessage(error.message || 'The camera could not finish this segment.');
+          void finishCurrentSession('failed');
+        },
+      );
+
+      setStatusMessage(`Recording · segment ${sequence}`);
+
+      // A stop tap can happen while the native recorder is starting.
+      if (stopRequestedRef.current && recorder.isRecording) {
+        await recorder.stopRecording();
+      }
+    } catch (error) {
+      recorderRef.current = null;
+      setErrorMessage(
+        error instanceof Error
+          ? error.message
+          : 'Could not start the next video segment.',
+      );
+      await finishCurrentSession('failed');
+    }
+  };
+
+  const handleSegmentFinished = async (
+    filePath: string,
+    reason: string,
+    sequence: number,
+  ) => {
+    recorderRef.current = null;
+    const session = sessionRef.current;
+
+    if (!session) return;
+
+    try {
+      const segment = await saveCompletedSegment(session, sequence, filePath);
+      setSegmentCount(sequence);
+      setStatusMessage(
+        `Saved segment ${sequence} · ${(segment.sizeBytes / (1024 * 1024)).toFixed(1)} MB`,
+      );
+
+      if (
+        !stopRequestedRef.current &&
+        (reason === 'max-duration' || reason === 'max-file-size')
+      ) {
+        await startNextSegment();
+        return;
+      }
+
+      await finishCurrentSession('completed');
+    } catch (error) {
+      setErrorMessage(
+        error instanceof Error
+          ? `Could not save segment metadata: ${error.message}`
+          : 'Could not save segment metadata.',
+      );
+      await finishCurrentSession('failed');
+    }
+  };
+
   const startRecording = async () => {
     if (!device || isRecording || isStarting || isStopping) return;
 
     try {
       setIsStarting(true);
       setErrorMessage(null);
-      setSavedVideoPath(null);
-      setStatusMessage('Preparing recorder…');
+      setStatusMessage('Preparing recording…');
       setElapsedSeconds(0);
+      setSegmentCount(0);
+      stopRequestedRef.current = false;
+      nextSequenceRef.current = 1;
 
-      // VisionCamera v5 recorders are single-use. Create a fresh one per take.
-      const recorder = await videoOutput.createRecorder({});
-      recorderRef.current = recorder;
-
-      await recorder.startRecording(
-        (filePath) => {
-          recorderRef.current = null;
-          setIsRecording(false);
-          setIsStopping(false);
-          setIsStarting(false);
-          setSavedVideoPath(filePath);
-          setStatusMessage('Recording saved on this device');
-        },
-        (error) => {
-          recorderRef.current = null;
-          setIsRecording(false);
-          setIsStopping(false);
-          setIsStarting(false);
-          setStatusMessage('Recording failed');
-          setErrorMessage(error.message || 'The camera could not finish recording.');
-        },
-      );
-
+      const { session } = await createRecordingSession();
+      sessionRef.current = session;
       recordingStartedAtRef.current = Date.now();
-      setIsRecording(true);
-      setStatusMessage('Recording locally · Cloud upload not connected yet');
+
+      await startNextSegment();
+
+      if (sessionRef.current) {
+        setIsRecording(true);
+        setStatusMessage('Recording · segment 1');
+      }
     } catch (error) {
-      recorderRef.current = null;
-      setIsRecording(false);
-      setIsStarting(false);
-      setStatusMessage('Could not start recording');
       setErrorMessage(
-        error instanceof Error ? error.message : 'An unexpected camera error occurred.',
+        error instanceof Error ? error.message : 'Could not start recording.',
       );
+      await finishCurrentSession('failed');
     } finally {
       setIsStarting(false);
     }
   };
 
   const stopRecording = async () => {
-    const recorder = recorderRef.current;
-    if (!recorder || !isRecording || isStopping) return;
+    if (!isRecording || isStopping) return;
 
-    try {
-      setIsStopping(true);
-      setStatusMessage('Finishing video…');
-      await recorder.stopRecording();
-      // The finished callback updates the UI after the file is fully written.
-    } catch (error) {
-      setIsStopping(false);
-      setErrorMessage(
-        error instanceof Error ? error.message : 'Could not stop the recording.',
-      );
+    stopRequestedRef.current = true;
+    setIsStopping(true);
+    setStatusMessage('Finishing current segment…');
+
+    const recorder = recorderRef.current;
+
+    if (recorder?.isRecording) {
+      try {
+        await recorder.stopRecording();
+      } catch (error) {
+        setIsStopping(false);
+        setErrorMessage(
+          error instanceof Error ? error.message : 'Could not stop recording.',
+        );
+      }
     }
+    // If a segment is being prepared, its start routine sees stopRequestedRef
+    // and finishes without starting another segment.
   };
 
   if (!hasPermissions) {
@@ -182,7 +301,7 @@ export function CameraScreen() {
           </Pressable>
         ) : null}
         <Text style={styles.footerNote}>
-          Cloud upload is not connected yet. Your first test recordings are saved locally.
+          Segments are saved locally. Cloud upload is not connected yet.
         </Text>
       </View>
     );
@@ -231,7 +350,7 @@ export function CameraScreen() {
             ]}
           />
           <Text style={styles.statusText}>
-            {isRecording ? 'Recording' : statusMessage}
+            {isRecording ? statusMessage : statusMessage}
           </Text>
           {isRecording ? (
             <Text style={styles.timer}>{formatDuration(elapsedSeconds)}</Text>
@@ -243,7 +362,11 @@ export function CameraScreen() {
         ) : null}
 
         <View style={styles.recordingControls}>
-          <View style={styles.controlSpacer} />
+          <View style={styles.controlSpacer}>
+            {isRecording ? (
+              <Text style={styles.segmentCount}>{segmentCount} saved</Text>
+            ) : null}
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={isRecording ? 'Stop recording' : 'Start recording'}
@@ -267,24 +390,19 @@ export function CameraScreen() {
             )}
           </Pressable>
           <View style={styles.controlSpacer}>
-            {savedVideoPath ? (
-              <Text style={styles.savedLabel}>Saved locally</Text>
+            {isRecording ? (
+              <Text style={styles.segmentCount}>30s segments</Text>
             ) : null}
           </View>
         </View>
 
         <Text style={styles.helperText}>
           {isRecording
-            ? 'Your video is being saved on this device.'
-            : 'Tap the red button to start a local test recording.'}
+            ? 'Completed segments are saved on this device.'
+            : 'Tap the red button to start segmented local recording.'}
         </Text>
-        {savedVideoPath ? (
-          <Text numberOfLines={2} style={styles.filePath}>
-            {savedVideoPath}
-          </Text>
-        ) : null}
         <Text style={styles.cloudNote}>
-          Cloud upload and offline recovery are the next milestone.
+          Upload queue and cloud sync are the next milestone.
         </Text>
       </View>
     </View>
@@ -354,7 +472,7 @@ const styles = StyleSheet.create({
   statusText: {
     color: '#FFFFFF',
     fontWeight: '700',
-    fontSize: 13,
+    fontSize: 12,
     flex: 1,
   },
   timer: {
@@ -371,10 +489,15 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   controlSpacer: {
-    width: 72,
+    width: 82,
     minHeight: 20,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  segmentCount: {
+    color: '#A7F3D0',
+    fontSize: 10,
+    textAlign: 'center',
   },
   recordButtonOuter: {
     width: 76,
@@ -400,11 +523,6 @@ const styles = StyleSheet.create({
   disabledButton: {
     opacity: 0.6,
   },
-  savedLabel: {
-    color: '#A7F3D0',
-    fontSize: 10,
-    textAlign: 'center',
-  },
   helperText: {
     color: '#D1D5DB',
     fontSize: 12,
@@ -417,13 +535,6 @@ const styles = StyleSheet.create({
     lineHeight: 15,
     textAlign: 'center',
     marginTop: 8,
-  },
-  filePath: {
-    color: '#A7F3D0',
-    fontSize: 10,
-    lineHeight: 15,
-    marginTop: 8,
-    textAlign: 'center',
   },
   errorText: {
     color: '#FCA5A5',
