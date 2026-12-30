@@ -1,0 +1,81 @@
+# Cloudora — MVP technical plan
+
+## Architecture
+
+```text
+React Native app (TypeScript)
+  ├─ Native camera / recording pipeline
+  ├─ Segment manager
+  ├─ Persistent local queue (SQLite metadata + app-private media files)
+  ├─ Upload worker / retry policy
+  └─ Supabase session
+          |
+          | request short-lived upload authorization
+          v
+Node.js API / server routes
+          |
+          ├─ Supabase PostgreSQL (recordings + segment metadata)
+          └─ Cloudflare R2 (video objects)
+          
+Next.js web dashboard
+  └─ Lists recordings, plays completed media, downloads originals
+```
+
+## Data model (initial proposal)
+
+### recordings
+- id: UUID
+- user_id: UUID
+- status: recording | uploading | upload_pending | processing | completed | failed
+- started_at, ended_at
+- duration_ms
+- width, height, frame_rate
+- created_at
+
+### recording_segments
+- id: UUID
+- recording_id: UUID
+- sequence_number: integer
+- object_key: text
+- duration_ms
+- byte_size
+- checksum
+- status: pending | uploading | uploaded | verified | failed
+- created_at
+
+Enable RLS on exposed tables. Every query and policy must enforce ownership through the authenticated user, not client-supplied user IDs.
+
+## Upload protocol
+
+1. Create a recording metadata row.
+2. Native recorder continuously captures media and emits/finalizes segments according to a tested container strategy.
+3. Persist each segment and its queue metadata locally before attempting upload.
+4. Request a short-lived, object-specific upload URL from the trusted backend.
+5. Upload directly to R2; do not proxy large video bodies through the app server.
+6. Confirm the upload with object size and checksum.
+7. Mark segment verified in the backend and local queue.
+8. Only then delete the local segment.
+9. On reconnect/relaunch, reconcile local pending segments with backend state and retry idempotently.
+10. Mark the recording complete only after all expected segments are verified and media packaging/playback checks pass.
+
+## Important constraints and risks
+
+- A fixed local buffer cap cannot guarantee unlimited offline recording. Buffer demand grows with recording bitrate and outage duration.
+- Never remove an unverified segment to make room. Warn the user and apply an explicit safe stop policy if local storage approaches a critical threshold.
+- OS background restrictions mean continuous camera recording while backgrounded is not guaranteed, particularly on iOS.
+- Periodic data chunks are not necessarily independently playable MP4 files. Validate timestamps, keyframes, audio continuity, codec/container compatibility, and final assembly.
+- Avoid restarting the camera every few seconds; it can introduce gaps and initialization overhead.
+- Start Android-first for the technical proof of concept, while keeping platform-specific camera and file handling behind interfaces.
+
+## Test matrix
+
+- Stable Wi-Fi throughout a recording.
+- Network loss for 30 seconds, 5 minutes, and longer.
+- Network switch between Wi-Fi and cellular.
+- App process killed during upload.
+- App relaunched with pending segments.
+- Low disk space during recording and during queue backlog.
+- Upload succeeds but acknowledgement is lost (idempotent retry).
+- Duplicate segment upload attempt.
+- Corrupted/incomplete segment and checksum mismatch.
+- Long recording with audio/video sync verification.
