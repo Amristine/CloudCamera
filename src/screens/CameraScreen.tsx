@@ -27,6 +27,7 @@ export function CameraScreen() {
   const videoOutput = useVideoOutput({
     enableAudio: true,
     fileType: 'mp4',
+    targetResolution: { width: 1920, height: 1080 },
     targetBitRate: 8_000_000,
   });
 
