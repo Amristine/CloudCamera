@@ -16,10 +16,12 @@
     "react-native": "0.88.0",
     "react-native-vision-camera": "^5.2.5",
     "react-native-nitro-modules": "^0.37.2",
-    "react-native-nitro-image": "^0.15.2"
+    "react-native-nitro-image": "^0.15.2",
+    "react-native-fs": "^2.20.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
-    "typescript": "~5.9.2"
+    "typescript": "~5.9.2",
+    "@types/react-native-fs": "^2.16.4"
   }
 }
