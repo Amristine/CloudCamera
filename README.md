@@ -4,7 +4,7 @@
 
 Cloudora is a mobile-first cloud camera designed to keep recording when a phone is running low on storage. It records video, uploads media reliably, temporarily queues data when connectivity is interrupted, and lets users access their recordings later.
 
-> **MVP status:** Native camera preview and local video recording controls are scaffolded. Cloud uploads, chunking, and offline recovery are not implemented yet.
+> **MVP status:** Native camera preview and an experimental 30-second segmented local-recording prototype are implemented. Cloud uploads and automatic offline recovery are not implemented yet.
 
 ## Product goal
 
@@ -22,6 +22,7 @@ Make it easier to capture important moments without relying on large amounts of 
 
 - **Mobile:** React Native + TypeScript + Expo development build
 - **Camera:** VisionCamera v5 (AVFoundation on iOS, CameraX on Android)
+- **Local file storage:** react-native-fs (app-private documents directory)
 - **Authentication and metadata:** Supabase Auth + PostgreSQL
 - **Object storage:** Cloudflare R2
 - **Web dashboard:** Next.js
@@ -57,9 +58,11 @@ npm run typecheck
 - Expo app entry point and Cloudora app configuration.
 - Camera and microphone permission descriptions for Android and iOS.
 - VisionCamera v5 camera preview with camera and microphone permission handling.
-- Local video recording with start/stop controls, elapsed timer, and saved file path.
+- Local video recording in automatically finalized 30-second files using VisionCamera recorder `maxDuration`.
+- A JSON manifest in the app-private documents directory records completed segment paths, sizes, sequence numbers, and pending-upload status.
 - 1080p / 30 FPS recording target (actual negotiated resolution depends on device capabilities).
-- Recordings are currently saved locally; no cloud upload or offline queue exists yet.
+- Segmentation is experimental: restarting a recorder may introduce a short gap. It must be measured on physical devices before being treated as continuous capture.
+- Cloud upload, queue retries, media stitching, and offline recovery are not implemented yet.
 
 ## Reliability principles
 
@@ -77,7 +80,9 @@ npm run typecheck
 - [x] Add native camera recording controls and local file output.
 - [ ] Run and validate native camera recording on a physical Android device.
 - [ ] Confirm supported codec/container and resolution on test devices.
-- [ ] Prototype segment generation without gaps or audio discontinuities.
+- [x] Add an experimental 30-second segment recorder and local manifest.
+- [ ] Measure gaps/audio continuity between segments on physical devices.
+- [ ] Decide whether to keep recorder rotation or build a native segmented muxer.
 - [ ] Implement a persistent local segment queue.
 - [ ] Upload segments to R2 using short-lived, scoped upload authorization.
 - [ ] Resume failed/pending uploads and verify server-side checksums.
