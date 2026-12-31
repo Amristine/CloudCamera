@@ -4,7 +4,7 @@ declare global {
   interface Window {
     google?: { accounts: { oauth2: { initTokenClient: (config: {
       client_id: string; scope: string; callback: (response: GoogleTokenResponse) => void;
-      error_callback?: () => void;
+      error_callback?: (error: { type?: string; message?: string }) => void;
     }) => GoogleTokenClient } } };
   }
 }
@@ -49,7 +49,14 @@ async function ensureTokenClient() {
       tokenExpiresAt = Date.now() + (response.expires_in ?? 3600) * 1000;
       resolveToken?.(accessToken);
     },
-    error_callback: () => rejectToken?.(new Error('Google Drive authorization failed.')),
+    error_callback: (error) => {
+      const reason = error?.type === 'popup_failed_to_open'
+        ? 'The Google sign-in popup was blocked. Allow popups for cloudcamera.vercel.app and try again.'
+        : error?.type === 'popup_closed'
+          ? 'The Google sign-in window was closed before authorization finished.'
+          : `Google sign-in could not start (${error?.type ?? 'unknown error'}). Check the OAuth client ID and authorized website origin.`;
+      rejectToken?.(new Error(reason));
+    },
   });
 }
 
