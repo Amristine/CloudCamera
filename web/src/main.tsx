@@ -22,6 +22,7 @@ function formatSize(bytes: number) {
 function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const pendingStreamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const continueRef = useRef(false);
   const segmentStartedAtRef = useRef(0);
@@ -29,6 +30,7 @@ function App() {
   const sequenceRef = useRef(0);
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
+  const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [message, setMessage] = useState('Camera is ready when you are.');
   const [error, setError] = useState('');
@@ -134,6 +136,17 @@ function App() {
         }).catch((cause) => {
           setError(cause instanceof Error ? cause.message : 'Could not save this segment locally.');
         });
+      }
+      const pendingStream = pendingStreamRef.current;
+      if (pendingStream) {
+        pendingStreamRef.current = null;
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = pendingStream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = pendingStream;
+          void videoRef.current.play().catch(() => setError('Camera switched, but the preview could not restart.'));
+        }
+        setMessage('Camera switched. Recording continues.');
       }
       if (continueRef.current) {
         window.setTimeout(() => startSegment(), 150);
@@ -275,23 +288,35 @@ function App() {
   };
 
   const switchCamera = async () => {
-    if (isRecording || isStarting) return;
+    if (isStarting || isSwitchingCamera) return;
     const nextFacingMode = facingMode === 'environment' ? 'user' : 'environment';
+    setIsSwitchingCamera(true);
+    setError('');
     try {
       const nextStream = await navigator.mediaDevices.getUserMedia({
         video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: true,
       });
-      streamRef.current?.getTracks().forEach((track) => track.stop());
-      streamRef.current = nextStream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = nextStream;
-        await videoRef.current.play();
-      }
       setFacingMode(nextFacingMode);
-      setError('');
+      if (isRecording && recorderRef.current?.state === 'recording') {
+        // Finish the current file segment before changing tracks; MediaRecorder
+        // does not reliably support changing a stream's track set mid-recording.
+        pendingStreamRef.current = nextStream;
+        setMessage('Switching camera… recording will continue in a new segment.');
+        recorderRef.current.stop();
+      } else {
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = nextStream;
+        if (videoRef.current) {
+          videoRef.current.srcObject = nextStream;
+          await videoRef.current.play();
+        }
+        setMessage('Camera switched.');
+      }
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not switch camera.');
+    } finally {
+      setIsSwitchingCamera(false);
     }
   };
 
@@ -315,7 +340,7 @@ function App() {
             {isRecording && <div className="recording-timer"><span />{formatTime(elapsed)}</div>}
           </div>
           <div className="control-bar">
-            <button className="camera-switch" onClick={switchCamera} disabled={isRecording || isStarting}><span className="switch-icon">↻</span> Switch camera</button>
+            <button className="camera-switch" onClick={switchCamera} disabled={isStarting || isSwitchingCamera}><span className="switch-icon">↻</span> {isSwitchingCamera ? "Switching…" : facingMode === "environment" ? "Use front camera" : "Use back camera"}</button>
             <div className="record-control-wrap"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting…" : isRecording ? "Stop recording" : "Start recording"}</button></div>
           </div>
           {error && <p className="error-line" role="alert">{error}</p>}
