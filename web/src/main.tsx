@@ -191,11 +191,24 @@ function App() {
   };
 
   const switchCamera = async () => {
-    if (isRecording) return;
-    setFacingMode((current) => current === 'environment' ? 'user' : 'environment');
-    streamRef.current?.getTracks().forEach((track) => track.stop());
-    streamRef.current = null;
-    if (videoRef.current) videoRef.current.srcObject = null;
+    if (isRecording || isStarting) return;
+    const nextFacingMode = facingMode === 'environment' ? 'user' : 'environment';
+    try {
+      const nextStream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: true,
+      });
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = nextStream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = nextStream;
+        await videoRef.current.play();
+      }
+      setFacingMode(nextFacingMode);
+      setError('');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not switch camera.');
+    }
   };
 
   return (
