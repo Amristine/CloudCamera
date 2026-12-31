@@ -38,6 +38,7 @@ function App() {
   const [driveConnected, setDriveConnected] = useState(isGoogleDriveConnected());
   const driveConnectedRef = useRef(isGoogleDriveConnected());
   const [driveBusy, setDriveBusy] = useState(false);
+  const [showConnectGate, setShowConnectGate] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
   const uploadingIdsRef = useRef(new Set<string>());
 
@@ -150,6 +151,10 @@ function App() {
 
   const startRecording = async () => {
     if (isStarting || isRecording) return;
+    if (!driveConnectedRef.current) {
+      setShowConnectGate(true);
+      return;
+    }
     setIsStarting(true);
     setError('');
     setMessage('Requesting camera and microphone access…');
@@ -223,6 +228,14 @@ function App() {
       setError(cause instanceof Error ? cause.message : 'Could not connect Google Drive.');
     } finally {
       setDriveBusy(false);
+    }
+  };
+
+  const handleGateConnect = async () => {
+    await handleConnectDrive();
+    if (driveConnectedRef.current) {
+      setShowConnectGate(false);
+      await startRecording();
     }
   };
 
@@ -308,6 +321,24 @@ function App() {
         </section>
       </div>
       <footer className="app-footer"><span>© CLOUDORA</span><span>CAPTURE WITH INTENTION.</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
+      {showConnectGate && (
+        <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title">
+          <div className="connect-gate-card">
+            <button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close connect screen">×</button>
+            <div className="gate-brand"><span className="brand-mark"><span /></span><span className="brand-name">cloudora</span></div>
+            <div className="gate-icon">↗</div>
+            <div className="section-kicker">ONE QUICK SETUP</div>
+            <h2 id="connect-gate-title">Connect your<br /><em>Google Drive.</em></h2>
+            <p>Before you start recording, connect Google Drive so Cloudora can automatically back up each video segment to your account.</p>
+            <div className="gate-benefit"><span>✓</span> Automatic backup for new recordings</div>
+            <div className="gate-benefit"><span>✓</span> Your videos remain saved on this device too</div>
+            <button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"} <span>↗</span></button>
+            {error && <p className="error-line" role="alert">{error}</p>}
+            <button className="gate-back" onClick={() => setShowConnectGate(false)}>Back to camera</button>
+            <small>Cloudora requests access only to files it creates or that you choose to open with it.</small>
+          </div>
+        </div>
+      )}
     </main>
   );
 }
