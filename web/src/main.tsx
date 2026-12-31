@@ -295,17 +295,50 @@ function App() {
 
   const switchCamera = async () => {
     if (isStarting || isSwitchingCamera) return;
-    const currentTrack = streamRef.current?.getVideoTracks()[0];
+    const currentStream = streamRef.current;
+    const currentTrack = currentStream?.getVideoTracks()[0];
     const currentDeviceId = currentTrack?.getSettings().deviceId;
     const nextFacingMode = facingMode === 'environment' ? 'user' : 'environment';
     setIsSwitchingCamera(true);
     setError('');
+
     try {
       if (!navigator.mediaDevices?.getUserMedia) {
         throw new Error('Camera access is not supported by this browser.');
       }
 
-      // First ask the browser for the opposite facing camera.
+      // While recording, acquire the next stream before ending the current
+      // segment so the recorder can continue without a gap.
+      if (isRecording && recorderRef.current?.state === 'recording') {
+        const nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: true,
+        });
+        const nextTrack = nextStream.getVideoTracks()[0];
+        if (currentDeviceId && nextTrack?.getSettings().deviceId === currentDeviceId) {
+          nextStream.getTracks().forEach((track) => track.stop());
+          throw new Error('Android Chrome selected the current camera again. Stop recording, then switch cameras.');
+        }
+        pendingStreamRef.current = nextStream;
+        setFacingMode(nextFacingMode);
+        setMessage('Switching camera… recording will continue in a new segment.');
+        recorderRef.current.stop();
+        return;
+      }
+
+      // Android Chrome may reject a second getUserMedia request with
+      // "Could not start video source" while the previous camera is active.
+      // Detach and release the old stream before opening the other camera.
+      if (videoRef.current) {
+        videoRef.current.pause();
+        videoRef.current.srcObject = null;
+      }
+      streamRef.current = null;
+      currentStream?.getTracks().forEach((track) => track.stop());
+
+      // Give Android's camera service a moment to release the old camera.
+      await new Promise((resolve) => window.setTimeout(resolve, 250));
+
       let nextStream: MediaStream | null = null;
       try {
         nextStream = await navigator.mediaDevices.getUserMedia({
@@ -313,22 +346,20 @@ function App() {
           audio: true,
         });
       } catch {
-        // Some browsers do not implement facingMode selection consistently.
+        // Fall back to an explicitly enumerated camera device below.
       }
 
-      // If facingMode returned the same camera (or was unsupported), select a
-      // different physical camera by deviceId instead.
-      const selectedTrack = nextStream?.getVideoTracks()[0];
-      const selectedDeviceId = selectedTrack?.getSettings().deviceId;
-      if (!nextStream || (currentDeviceId && selectedDeviceId === currentDeviceId)) {
+      const nextTrack = nextStream?.getVideoTracks()[0];
+      const nextDeviceId = nextTrack?.getSettings().deviceId;
+      if (!nextStream || (currentDeviceId && nextDeviceId === currentDeviceId)) {
         nextStream?.getTracks().forEach((track) => track.stop());
-        const devices = await navigator.mediaDevices.enumerateDevices();
-        const cameras = devices.filter((device) => device.kind === 'videoinput');
+        const cameras = (await navigator.mediaDevices.enumerateDevices())
+          .filter((device) => device.kind === 'videoinput');
         const alternative = cameras.find((device) => device.deviceId !== currentDeviceId);
         if (!alternative) {
           throw new Error(cameras.length < 2
             ? 'Only one camera is available to this browser.'
-            : 'Could not identify another camera. Check camera permissions and try again.');
+            : 'Could not identify the other camera. Check camera permissions and try again.');
         }
         nextStream = await navigator.mediaDevices.getUserMedia({
           video: { deviceId: { exact: alternative.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
@@ -336,27 +367,37 @@ function App() {
         });
       }
 
+      streamRef.current = nextStream;
       const actualFacingMode = nextStream.getVideoTracks()[0]?.getSettings().facingMode;
       setFacingMode(actualFacingMode === 'user' || actualFacingMode === 'environment'
         ? actualFacingMode
         : nextFacingMode);
-
-      if (isRecording && recorderRef.current?.state === 'recording') {
-        pendingStreamRef.current = nextStream;
-        setMessage('Switching camera… recording will continue in a new segment.');
-        recorderRef.current.stop();
-      } else {
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        streamRef.current = nextStream;
-        setHasCameraPreview(true);
-        if (videoRef.current) {
-          videoRef.current.srcObject = nextStream;
-          await videoRef.current.play();
-        }
-        setMessage('Camera switched.');
+      setHasCameraPreview(true);
+      if (videoRef.current) {
+        videoRef.current.srcObject = nextStream;
+        await videoRef.current.play();
       }
+      setMessage('Camera switched.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not switch camera.');
+      // If the old stream was released and the new one failed, try to restore
+      // the previous facing direction so the preview is not left blank.
+      if (!streamRef.current) {
+        try {
+          const restored = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: true,
+          });
+          streamRef.current = restored;
+          setHasCameraPreview(true);
+          if (videoRef.current) {
+            videoRef.current.srcObject = restored;
+            await videoRef.current.play();
+          }
+        } catch {
+          setHasCameraPreview(false);
+        }
+      }
     } finally {
       setIsSwitchingCamera(false);
     }
