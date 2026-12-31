@@ -6,6 +6,8 @@ import { connectGoogleDrive, isGoogleDriveConnected, uploadRecordingToDrive } fr
 import './style.css';
 
 const SEGMENT_SECONDS = 30;
+const DEFAULT_RECORDING_SETTINGS = { resolution: '1080p', frameRate: 30, videoBitrate: 8000000, audioBitrate: 128000 };
+type RecordingSettings = typeof DEFAULT_RECORDING_SETTINGS;
 
 function formatTime(seconds: number) {
   const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
@@ -30,6 +32,8 @@ function App() {
   const recordingStartedAtRef = useRef(0);
   const sequenceRef = useRef(0);
   const [isRecording, setIsRecording] = useState(false);
+  const [showRecordingSettings, setShowRecordingSettings] = useState(false);
+  const [recordingSettings, setRecordingSettings] = useState<RecordingSettings>(DEFAULT_RECORDING_SETTINGS);
   const [isStarting, setIsStarting] = useState(false);
   const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
   const [hasCameraPreview, setHasCameraPreview] = useState(false);
@@ -45,6 +49,8 @@ function App() {
   const [showConnectGate, setShowConnectGate] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
   const uploadingIdsRef = useRef(new Set<string>());
+
+  const resetRecordingSettings = () => setRecordingSettings(DEFAULT_RECORDING_SETTINGS);
 
   const refreshRecordings = useCallback(async () => {
     try {
@@ -62,7 +68,7 @@ function App() {
       continueRef.current = false;
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
-  }, [refreshRecordings]);
+  }, [refreshRecordings, recordingSettings]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -86,7 +92,7 @@ function App() {
         const canvas = document.createElement('canvas');
         const context = canvas.getContext('2d');
         if (context) {
-          const canvasStream = canvas.captureStream(30);
+          const canvasStream = canvas.captureStream(recordingSettings.frameRate);
           stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
           const drawFrame = () => {
             const sourceWidth = sourceVideo.videoWidth;
@@ -99,8 +105,10 @@ function App() {
               // Use the actual camera frame dimensions. Screen orientation can
               // disagree with the camera stream on Android when auto-rotate is on.
               const isLandscape = sourceWidth > sourceHeight;
-              canvas.width = sourceWidth;
-              canvas.height = sourceHeight;
+              if (canvas.width !== sourceWidth || canvas.height !== sourceHeight) {
+                canvas.width = sourceWidth;
+                canvas.height = sourceHeight;
+              }
               context.save();
               context.clearRect(0, 0, canvas.width, canvas.height);
               if (activeFacingMode === 'user' && isLandscape) {
@@ -116,7 +124,7 @@ function App() {
           recordingStream = canvasStream;
         }
       }
-      recorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+      recorder = new MediaRecorder(recordingStream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: recordingSettings.videoBitrate, audioBitsPerSecond: recordingSettings.audioBitrate });
     } catch {
       setError('This browser cannot start a supported video recorder.');
       continueRef.current = false;
@@ -468,7 +476,7 @@ function App() {
           </div>
           <div className="control-bar">
             <button className="camera-switch" onClick={switchCamera} disabled={isStarting || isSwitchingCamera}><span className="switch-icon">↻</span> {isSwitchingCamera ? "Switching…" : facingMode === "environment" ? "Use front camera" : "Use back camera"}</button>
-            <div className="record-control-wrap"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting…" : isRecording ? "Stop recording" : "Start recording"}</button></div>
+            <div className="record-actions"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting…" : isRecording ? "Stop recording" : "Start recording"}</button><div className="settings-wrap"><button className="settings-button" type="button" aria-expanded={showRecordingSettings} aria-controls="recording-settings" onClick={() => setShowRecordingSettings((open) => !open)} disabled={isRecording || isStarting}>⚙ Settings</button>{showRecordingSettings && <div className="settings-popover" id="recording-settings"><div className="settings-heading"><strong>Recording settings</strong><button type="button" className="settings-reset" onClick={resetRecordingSettings}>Reset</button></div><label>Resolution<select value={recordingSettings.resolution} onChange={(event) => setRecordingSettings((current) => ({ ...current, resolution: event.target.value as RecordingSettings["resolution"] }))}><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option></select></label><label>Frame rate<select value={recordingSettings.frameRate} onChange={(event) => setRecordingSettings((current) => ({ ...current, frameRate: Number(event.target.value) }))}><option value={24}>24 FPS</option><option value={30}>30 FPS</option><option value={60}>60 FPS</option></select></label><label>Video quality<select value={recordingSettings.videoBitrate} onChange={(event) => setRecordingSettings((current) => ({ ...current, videoBitrate: Number(event.target.value) }))}><option value={4000000}>Standard · 4 Mbps</option><option value={8000000}>High · 8 Mbps</option><option value={12000000}>Very high · 12 Mbps</option></select></label><label>Audio quality<select value={recordingSettings.audioBitrate} onChange={(event) => setRecordingSettings((current) => ({ ...current, audioBitrate: Number(event.target.value) }))}><option value={96000}>96 kbps</option><option value={128000}>128 kbps</option><option value={192000}>192 kbps</option></select></label><p>Changes apply to your next recording.</p></div>}</div></div>
           </div>
           {error && <p className="error-line" role="alert">{error}</p>}
           <p className="camera-feedback">{message}</p>
