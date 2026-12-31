@@ -327,7 +327,7 @@ function App() {
           )}
         </section>
       </section>
-      <footer>PRIVATE BY DESIGN <span>·</span> CLOUDORA</footer>
+      <footer>PRIVATE BY DESIGN <span>·</span> CLOUDORA <span>·</span> <a href="/privacy">Privacy</a> <span>·</span> <a href="/terms">Terms</a></footer>
     </main>
   );
 }
