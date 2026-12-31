@@ -1,31 +1,263 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import { deleteRecording, getRecording, listRecordings, saveRecording, type LocalRecording } from './lib/recordingStore';
 import './style.css';
 
+const SEGMENT_SECONDS = 30;
+
+function formatTime(seconds: number) {
+  const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
+  const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
+  return `${mins}:${secs}`;
+}
+
+function formatSize(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${(bytes / 1024).toFixed(0)} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 function App() {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const continueRef = useRef(false);
+  const segmentStartedAtRef = useRef(0);
+  const sequenceRef = useRef(0);
+  const [isRecording, setIsRecording] = useState(false);
+  const [isStarting, setIsStarting] = useState(false);
+  const [elapsed, setElapsed] = useState(0);
+  const [message, setMessage] = useState('Camera is ready when you are.');
+  const [error, setError] = useState('');
+  const [recordings, setRecordings] = useState<Omit<LocalRecording, 'blob'>[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+
+  const refreshRecordings = useCallback(async () => {
+    try {
+      setRecordings(await listRecordings());
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not load local recordings.');
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshRecordings();
+    return () => {
+      continueRef.current = false;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+    };
+  }, [refreshRecordings]);
+
+  useEffect(() => {
+    if (!isRecording) return;
+    const timer = window.setInterval(() => {
+      setElapsed(Math.floor((Date.now() - segmentStartedAtRef.current) / 1000) + (sequenceRef.current - 1) * SEGMENT_SECONDS);
+    }, 500);
+    return () => window.clearInterval(timer);
+  }, [isRecording]);
+
+  const startSegment = useCallback(() => {
+    const stream = streamRef.current;
+    if (!stream || !continueRef.current) return;
+    const mimeType = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
+      .find((type) => MediaRecorder.isTypeSupported(type));
+    let recorder: MediaRecorder;
+    try {
+      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    } catch {
+      setError('This browser cannot start a supported video recorder.');
+      continueRef.current = false;
+      setIsRecording(false);
+      return;
+    }
+
+    const chunks: BlobPart[] = [];
+    const segmentStartedAt = Date.now();
+    segmentStartedAtRef.current = segmentStartedAt;
+    recorder.ondataavailable = (event) => {
+      if (event.data.size > 0) chunks.push(event.data);
+    };
+    recorder.onerror = () => {
+      setError('The browser reported a recording error.');
+      continueRef.current = false;
+      setIsRecording(false);
+    };
+    recorder.onstop = () => {
+      const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
+      const durationSeconds = Math.max(1, Math.round((Date.now() - segmentStartedAt) / 1000));
+      const id = `web-recording-${Date.now()}-${sequenceRef.current}`;
+      if (blob.size > 0) {
+        void saveRecording({
+          id,
+          createdAt: segmentStartedAt,
+          durationSeconds,
+          sizeBytes: blob.size,
+          mimeType: blob.type || 'video/webm',
+          blob,
+        }).then(() => refreshRecordings()).catch((cause) => {
+          setError(cause instanceof Error ? cause.message : 'Could not save this segment locally.');
+        });
+      }
+      if (continueRef.current) {
+        window.setTimeout(() => startSegment(), 150);
+      } else {
+        setIsRecording(false);
+        setMessage('Recording stopped. Your segments are saved on this device.');
+      }
+    };
+    recorderRef.current = recorder;
+    recorder.start();
+    window.setTimeout(() => {
+      if (recorder.state === 'recording') recorder.stop();
+    }, SEGMENT_SECONDS * 1000);
+  }, [refreshRecordings]);
+
+  const startRecording = async () => {
+    if (isStarting || isRecording) return;
+    setIsStarting(true);
+    setError('');
+    setMessage('Requesting camera and microphone access…');
+    try {
+      if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+        throw new Error('This browser does not support camera recording. Try a recent Chrome, Edge, or Safari browser.');
+      }
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        audio: true,
+      });
+      streamRef.current = stream;
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      sequenceRef.current = 0;
+      setElapsed(0);
+      continueRef.current = true;
+      setIsRecording(true);
+      setMessage('Recording · saving a new local segment every 30 seconds');
+      sequenceRef.current = 1;
+      startSegment();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not access the camera.');
+      setMessage('Camera is not active.');
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+    } finally {
+      setIsStarting(false);
+    }
+  };
+
+  const stopRecording = () => {
+    continueRef.current = false;
+    const recorder = recorderRef.current;
+    if (recorder?.state === 'recording') {
+      recorder.stop();
+      setMessage('Finishing the current segment…');
+    } else {
+      setIsRecording(false);
+    }
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+  };
+
+  const downloadRecording = async (id: string) => {
+    try {
+      const recording = await getRecording(id);
+      if (!recording) throw new Error('Recording not found in local storage.');
+      const url = URL.createObjectURL(recording.blob);
+      const anchor = document.createElement('a');
+      anchor.href = url;
+      anchor.download = `cloudora-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}${recording.mimeType.includes('mp4') ? '.mp4' : '.webm'}`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not download this recording.');
+    }
+  };
+
+  const removeRecording = async (id: string) => {
+    if (!window.confirm('Delete this recording from this device?')) return;
+    await deleteRecording(id);
+    await refreshRecordings();
+  };
+
+  const switchCamera = async () => {
+    if (isRecording) return;
+    setFacingMode((current) => current === 'environment' ? 'user' : 'environment');
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
+
   return (
     <main className="shell">
       <header className="topbar">
         <a className="brand" href="/" aria-label="Cloudora home">
-          <span className="brand-mark">C</span>
-          <span>Cloudora</span>
+          <span className="brand-mark">C</span><span>Cloudora</span>
         </a>
-        <span className="web-label">WEB APP</span>
+        <span className="web-label">PWA · WEB APP</span>
       </header>
 
-      <section className="hero">
-        <div className="eyebrow"><span className="pulse" /> YOUR PERSONAL VIDEO SPACE</div>
-        <h1>Capture without<br /><span>limits.</span></h1>
-        <p className="intro">
-          Record from your browser and keep your videos accessible across devices.
-        </p>
-        <div className="notice">
-          <strong>PWA foundation is ready.</strong>
-          <span>Browser camera recording and cloud sync are the next integration steps.</span>
+      <section className="workspace">
+        <div className="intro-copy">
+          <div className="eyebrow"><span className="pulse" /> YOUR PERSONAL VIDEO SPACE</div>
+          <h1>Capture without<br /><span>limits.</span></h1>
+          <p className="intro">Record in your browser. Your video segments are saved locally on this device.</p>
         </div>
-        <p className="install-hint">
-          Install Cloudora from your browser menu to use it like an app.
-        </p>
+
+        <section className="camera-card" aria-label="Camera recorder">
+          <div className="preview">
+            <video ref={videoRef} autoPlay muted playsInline />
+            {!isRecording && !streamRef.current && (
+              <div className="preview-placeholder">
+                <div className="camera-symbol">◉</div>
+                <strong>Camera preview</strong>
+                <span>Allow camera and microphone access to begin.</span>
+              </div>
+            )}
+            <div className="preview-badge">{isRecording ? '● LIVE' : 'READY'}</div>
+            {isRecording && <div className="timer">{formatTime(elapsed)}</div>}
+          </div>
+          <div className="camera-actions">
+            <button className="secondary-button" onClick={switchCamera} disabled={isRecording || isStarting}>
+              Switch camera
+            </button>
+            <button className={isRecording ? 'record-button recording' : 'record-button'} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}>
+              <span />{isStarting ? 'Starting…' : isRecording ? 'Stop recording' : 'Start recording'}
+            </button>
+          </div>
+          <p className="status-line">{message}</p>
+          {error && <p className="error-line" role="alert">{error}</p>}
+          <p className="privacy-note">Camera and microphone are requested only when you start recording. Segments stay in this browser until you download or delete them.</p>
+        </section>
+
+        <section className="library">
+          <div className="library-heading">
+            <div><div className="eyebrow">ON THIS DEVICE</div><h2>Your recordings</h2></div>
+            <span className="count">{recordings.length} SEGMENTS</span>
+          </div>
+          {isLoading ? <p className="empty">Loading local recordings…</p> : recordings.length === 0 ? (
+            <p className="empty">Your saved video segments will appear here.</p>
+          ) : (
+            <div className="recording-list">
+              {recordings.map((recording) => (
+                <article className="recording-row" key={recording.id}>
+                  <div className="file-icon">▶</div>
+                  <div className="recording-info">
+                    <strong>{new Date(recording.createdAt).toLocaleString()}</strong>
+                    <span>{formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)} · {recording.mimeType.split(';')[0]}</span>
+                  </div>
+                  <button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button>
+                  <button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button>
+                </article>
+              ))}
+            </div>
+          )}
+        </section>
       </section>
       <footer>PRIVATE BY DESIGN <span>·</span> CLOUDORA</footer>
     </main>
