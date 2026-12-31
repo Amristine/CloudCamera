@@ -65,3 +65,15 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
 @media(max-width:920px){.page-content{display:block;max-width:720px}.simple-storage{margin-top:16px}}
 @media(max-width:600px){.app-shell{padding:0 14px}.topbar{height:68px}.brand-name{font-size:20px}.connection-state{font-size:12px;padding:7px 11px}.page-heading{padding:30px 0 20px}.camera-panel{padding:9px;border-radius:18px}.preview-frame{aspect-ratio:3/4}.control-bar{flex-direction:column-reverse;align-items:stretch}.camera-switch{justify-content:center}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+.record-actions{display:flex;align-items:center;gap:9px}
+.settings-wrap{position:relative}
+.settings-button{min-height:50px;padding:0 17px;border:1px solid var(--line);border-radius:99px;background:#1b2437;color:var(--text);font-size:14px;font-weight:600}
+.settings-button:hover:not(:disabled){background:#25324b;border-color:#465b85}
+.settings-popover{position:absolute;z-index:20;right:0;top:calc(100% + 10px);width:270px;padding:16px;border:1px solid var(--line);border-radius:16px;background:#111a2b;box-shadow:0 18px 50px #0009;display:grid;gap:12px}
+.settings-heading{display:flex;align-items:center;justify-content:space-between;font-size:14px}
+.settings-reset{padding:5px 8px;border:0;border-radius:7px;background:transparent;color:var(--accent);font-size:12px;font-weight:700}
+.settings-reset:hover{background:#24324e}
+.settings-popover label{display:grid;gap:6px;color:var(--muted);font-size:12px;font-weight:600}
+.settings-popover select{width:100%;height:38px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:#1a263b;color:var(--text);font:500 13px 'Instrument Sans',sans-serif}
+.settings-popover>p{margin:0;color:var(--muted);font-size:11px;line-height:1.4}
+@media(max-width:600px){.record-actions{width:100%;display:grid;grid-template-columns:1fr auto}.record-actions .record-button{padding-inline:16px}.settings-popover{right:0;width:min(270px,calc(100vw - 48px))}}
