@@ -31,6 +31,7 @@ function App() {
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
   const [isSwitchingCamera, setIsSwitchingCamera] = useState(false);
+  const [hasCameraPreview, setHasCameraPreview] = useState(false);
   const [elapsed, setElapsed] = useState(0);
   const [message, setMessage] = useState('Camera is ready when you are.');
   const [error, setError] = useState('');
@@ -180,6 +181,9 @@ function App() {
         audio: true,
       });
       streamRef.current = stream;
+      setHasCameraPreview(true);
+      const actualFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode;
+      if (actualFacingMode === 'user' || actualFacingMode === 'environment') setFacingMode(actualFacingMode);
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
@@ -196,6 +200,7 @@ function App() {
       setMessage('Camera is not active.');
       streamRef.current?.getTracks().forEach((track) => track.stop());
       streamRef.current = null;
+      setHasCameraPreview(false);
     } finally {
       setIsStarting(false);
     }
@@ -212,6 +217,7 @@ function App() {
     }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    setHasCameraPreview(false);
   };
 
   const downloadRecording = async (id: string) => {
@@ -293,8 +299,10 @@ function App() {
     setIsSwitchingCamera(true);
     setError('');
     try {
+      // Use an exact facing mode so the browser cannot silently keep the
+      // current camera when the requested front/back camera is available.
       const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { exact: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
         audio: true,
       });
       setFacingMode(nextFacingMode);
@@ -307,6 +315,7 @@ function App() {
       } else {
         streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = nextStream;
+        setHasCameraPreview(true);
         if (videoRef.current) {
           videoRef.current.srcObject = nextStream;
           await videoRef.current.play();
@@ -336,7 +345,7 @@ function App() {
         <section className="camera-panel" aria-label="Camera recorder">
           <div className="preview-frame">
             <video ref={videoRef} autoPlay muted playsInline />
-            {!isRecording && !streamRef.current && <div className="preview-placeholder"><div className="lens-mark"><span /></div><strong>Camera preview</strong><span>Your camera will appear here.</span></div>}
+            {!hasCameraPreview && <div className="preview-placeholder"><div className="lens-mark"><span /></div><strong>Camera preview</strong><span>Your camera will appear here.</span></div>}
             {isRecording && <div className="recording-timer"><span />{formatTime(elapsed)}</div>}
           </div>
           <div className="control-bar">
