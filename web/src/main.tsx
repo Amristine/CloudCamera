@@ -227,7 +227,7 @@ function App() {
         throw new Error('This browser does not support camera recording. Try a recent Chrome, Edge, or Safari browser.');
       }
       const stream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        video: { facingMode: { ideal: facingMode }, width: { ideal: recordingSettings.resolution === '1080p' ? 1920 : 1280 }, height: { ideal: recordingSettings.resolution === '1080p' ? 1080 : 720 }, frameRate: { ideal: recordingSettings.frameRate, max: recordingSettings.frameRate } },
         audio: true,
       });
       streamRef.current = stream;
@@ -363,7 +363,7 @@ function App() {
       // segment so the recorder can continue without a gap.
       if (isRecording && recorderRef.current?.state === 'recording') {
         const nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { facingMode: { ideal: nextFacingMode }, width: { ideal: recordingSettings.resolution === '1080p' ? 1920 : 1280 }, height: { ideal: recordingSettings.resolution === '1080p' ? 1080 : 720 }, frameRate: { ideal: recordingSettings.frameRate, max: recordingSettings.frameRate } },
           audio: true,
         });
         const nextTrack = nextStream.getVideoTracks()[0];
@@ -394,7 +394,7 @@ function App() {
       let nextStream: MediaStream | null = null;
       try {
         nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { exact: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { facingMode: { exact: nextFacingMode }, width: { ideal: recordingSettings.resolution === '1080p' ? 1920 : 1280 }, height: { ideal: recordingSettings.resolution === '1080p' ? 1080 : 720 }, frameRate: { ideal: recordingSettings.frameRate, max: recordingSettings.frameRate } },
           audio: true,
         });
       } catch {
@@ -414,7 +414,7 @@ function App() {
             : 'Could not identify the other camera. Check camera permissions and try again.');
         }
         nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { deviceId: { exact: alternative.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          video: { deviceId: { exact: alternative.deviceId }, width: { ideal: recordingSettings.resolution === '1080p' ? 1920 : 1280 }, height: { ideal: recordingSettings.resolution === '1080p' ? 1080 : 720 }, frameRate: { ideal: recordingSettings.frameRate, max: recordingSettings.frameRate } },
           audio: true,
         });
       }
