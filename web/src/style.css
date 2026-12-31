@@ -31,3 +31,33 @@ h1,h2,h3{font-family:Manrope,sans-serif}h1{margin:13px 0 8px;font-size:clamp(34p
 .gate-back{display:block;margin:13px auto 0;padding:7px 10px;border:0;background:transparent;color:#a5a698;font-size:10px}.gate-back:hover{color:var(--accent)}
 .connect-gate-card small{display:block;margin-top:19px;color:#73766a;font-size:8px;line-height:1.6;text-align:center}
 @media(max-width:480px){.connect-gate-card{padding:27px 22px}.connect-gate-card h2{font-size:32px}}
+
+/* Simple, quiet interface */
+:root{font-family:Inter,ui-sans-serif,system-ui,sans-serif;color:#ecece8;background:#111211;--bg:#111211;--panel:#191a19;--line:#303230;--text:#ecece8;--muted:#a0a19b;--accent:#c9e879}
+.app-shell{background:#111211;padding:0 clamp(18px,4vw,56px)}
+.topbar{height:64px;width:min(100%,1080px);border-color:#292a28}
+.brand-mark{width:25px;height:25px;border-radius:6px;transform:none}.brand-mark span{transform:none;width:9px;height:9px;border-radius:2px}
+.brand-name{font-size:17px}.topbar-center,.heading-meta{display:none}.topbar-right{gap:10px}.connection-state{font-size:10px;letter-spacing:0}
+.page-content{width:min(100%,900px)}.page-heading{padding:38px 0 20px;display:block}
+.section-kicker{font-size:9px;letter-spacing:1px;color:#85877f}.section-kicker span{padding:0 4px}
+h1{margin:8px 0 5px;font-family:inherit;font-size:clamp(27px,4vw,38px);font-weight:600;letter-spacing:-1.5px;line-height:1.2}h1 em,h2 em{color:var(--accent)}
+.page-heading p{font-size:12px;color:#a0a19b;line-height:1.6}
+.studio-grid{grid-template-columns:minmax(0,1fr) 270px;gap:14px}
+.camera-panel,.side-card{border:1px solid var(--line);border-radius:8px;background:var(--panel);box-shadow:none}
+.camera-panel{padding:12px}.panel-topline{height:27px}.panel-label,.capture-state{font-size:9px;letter-spacing:.6px}
+.preview-frame{aspect-ratio:16/9;min-height:200px;border-radius:5px;background:#0b0c0b}
+.preview-placeholder{gap:7px}.lens-mark{width:38px;height:38px;margin-bottom:3px}.preview-placeholder strong{font-family:inherit;font-size:12px}.preview-placeholder>span{font-size:10px}
+.preview-corner{display:none}.preview-format{font-size:8px}.recording-timer{font-size:11px}
+.control-bar{padding:10px 0 8px}.camera-switch{font-size:10px}.record-button{min-width:155px;min-height:40px;border-radius:5px;font-size:10px;box-shadow:none}.record-button:hover:not(:disabled){transform:none}
+.camera-feedback{font-size:10px;padding-top:9px}.feedback-mark{display:none}
+.side-column{grid-template-rows:auto auto;gap:10px}.side-card{padding:15px}.side-card-heading{font-size:8px;letter-spacing:.8px}.side-icon{width:20px;height:20px;border-radius:4px}.panel-index{display:none}
+.side-card h2{margin:15px 0 7px;font-family:inherit;font-size:21px;letter-spacing:-.7px}.side-card>p{font-size:10px;line-height:1.65}
+.drive-account{margin-top:13px;padding:9px;border-radius:5px}.drive-action{border-radius:5px;font-size:10px;padding:10px}.storage-assurance{font-size:9px}
+.privacy-panel{padding:14px 15px;background:var(--panel)}.privacy-panel h3{margin:10px 0 5px;font-family:inherit;font-size:16px}.privacy-panel>a{font-size:9px}
+.library-section{margin-top:35px}.library-header{padding-bottom:11px;border-color:var(--line)}.library-header h2{font-family:inherit;font-size:20px;letter-spacing:-.5px}.recording-count{border-radius:4px}
+.empty-state{font-size:11px}.empty-state strong{font-size:11px}.recording-row{padding:11px 2px;gap:10px}.recording-art{width:34px;height:29px;border-radius:4px}.recording-info strong{font-size:10px}.recording-info span{font-size:9px}.upload-tag{font-size:7px}.text-button{font-size:9px;padding:6px 7px}
+.app-footer{width:min(100%,900px);margin-top:38px;padding:15px 0 20px;border-color:#292a28;font-size:8px;letter-spacing:.7px}
+.connect-gate{background:rgba(0,0,0,.72);backdrop-filter:blur(8px)}.connect-gate-card{width:min(100%,390px);padding:26px;border:1px solid #383a35;border-radius:9px;background:#191a19;box-shadow:0 16px 50px #0007}
+.gate-brand{margin-bottom:25px}.gate-icon{width:34px;height:34px;margin-bottom:17px;border-radius:7px}.connect-gate-card h2{font-family:inherit;font-size:28px;letter-spacing:-1px}.connect-gate-card>p{font-size:11px;line-height:1.65}.gate-benefit{font-size:10px}.gate-connect-button{border-radius:5px;font-size:10px;padding:12px 13px}.gate-back{font-size:10px}
+@media(max-width:760px){.app-shell{padding-left:16px;padding-right:16px}.studio-grid{grid-template-columns:1fr;gap:10px}.page-heading{padding:30px 0 16px}.side-column{grid-template-columns:1fr 1fr}.side-card{padding:13px}.side-card h2{font-size:19px}.library-section{margin-top:28px}.recording-row{flex-wrap:wrap}.recording-info{flex:1;min-width:150px}.recording-actions{margin-left:40px}.app-footer{margin-top:28px}}
+@media(max-width:480px){.side-column{grid-template-columns:1fr}.control-bar{grid-template-columns:auto 1fr}.record-control-wrap{justify-content:end}.record-button{min-width:145px}.capture-duration{display:none}.recording-actions{margin-left:0;width:100%;padding-left:40px}.app-footer{flex-wrap:wrap}.app-footer nav{margin-left:auto}}
