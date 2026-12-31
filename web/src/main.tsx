@@ -221,7 +221,7 @@ function App() {
       const url = URL.createObjectURL(recording.blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = `cloudora-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}${recording.mimeType.includes('mp4') ? '.mp4' : '.webm'}`;
+      anchor.download = `cloudcamera-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}${recording.mimeType.includes('mp4') ? '.mp4' : '.webm'}`;
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (cause) {
@@ -323,9 +323,9 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Cloudora home">
+        <a className="brand" href="/" aria-label="CloudCamera home">
           <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span>
-          <span className="brand-name">cloudora</span>
+          <span className="brand-name">cloudcamera</span>
         </a>
         <div className="topbar-right"><span className={driveConnected ? "connection-state is-connected" : "connection-state"}><span className="state-dot" />{driveConnected ? "Drive connected" : "Drive not connected"}</span></div>
       </header>
@@ -355,8 +355,8 @@ function App() {
           {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><div className="recording-art"><span>▶</span></div><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : "On device"}</span><div className="recording-actions"><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div></article>)}</div>}
         </section>
       </div>
-      <footer className="app-footer"><span>© Cloudora</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
-      {showConnectGate && <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title"><div className="connect-gate-card"><button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close">×</button><div className="gate-brand"><span className="brand-mark"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span><span className="brand-name">cloudora</span></div><h2 id="connect-gate-title">Connect Google Drive</h2><p>Connect your account to back up your recordings automatically.</p><button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"}</button>{error && <p className="error-line" role="alert">{error}</p>}<button className="gate-back" onClick={() => setShowConnectGate(false)}>Cancel</button></div></div>}
+      <footer className="app-footer"><span>© CloudCamera</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
+      {showConnectGate && <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title"><div className="connect-gate-card"><button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close">×</button><div className="gate-brand"><span className="brand-mark"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span><span className="brand-name">cloudcamera</span></div><h2 id="connect-gate-title">Connect Google Drive</h2><p>Connect your account to back up your recordings automatically.</p><button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"}</button>{error && <p className="error-line" role="alert">{error}</p>}<button className="gate-back" onClick={() => setShowConnectGate(false)}>Cancel</button></div></div>}
     </main>
   );
 }
