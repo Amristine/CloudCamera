@@ -295,20 +295,53 @@ function App() {
 
   const switchCamera = async () => {
     if (isStarting || isSwitchingCamera) return;
+    const currentTrack = streamRef.current?.getVideoTracks()[0];
+    const currentDeviceId = currentTrack?.getSettings().deviceId;
     const nextFacingMode = facingMode === 'environment' ? 'user' : 'environment';
     setIsSwitchingCamera(true);
     setError('');
     try {
-      // Use an exact facing mode so the browser cannot silently keep the
-      // current camera when the requested front/back camera is available.
-      const nextStream = await navigator.mediaDevices.getUserMedia({
-        video: { facingMode: { exact: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
-        audio: true,
-      });
-      setFacingMode(nextFacingMode);
+      if (!navigator.mediaDevices?.getUserMedia) {
+        throw new Error('Camera access is not supported by this browser.');
+      }
+
+      // First ask the browser for the opposite facing camera.
+      let nextStream: MediaStream | null = null;
+      try {
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { exact: nextFacingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: true,
+        });
+      } catch {
+        // Some browsers do not implement facingMode selection consistently.
+      }
+
+      // If facingMode returned the same camera (or was unsupported), select a
+      // different physical camera by deviceId instead.
+      const selectedTrack = nextStream?.getVideoTracks()[0];
+      const selectedDeviceId = selectedTrack?.getSettings().deviceId;
+      if (!nextStream || (currentDeviceId && selectedDeviceId === currentDeviceId)) {
+        nextStream?.getTracks().forEach((track) => track.stop());
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const cameras = devices.filter((device) => device.kind === 'videoinput');
+        const alternative = cameras.find((device) => device.deviceId !== currentDeviceId);
+        if (!alternative) {
+          throw new Error(cameras.length < 2
+            ? 'Only one camera is available to this browser.'
+            : 'Could not identify another camera. Check camera permissions and try again.');
+        }
+        nextStream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: alternative.deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+          audio: true,
+        });
+      }
+
+      const actualFacingMode = nextStream.getVideoTracks()[0]?.getSettings().facingMode;
+      setFacingMode(actualFacingMode === 'user' || actualFacingMode === 'environment'
+        ? actualFacingMode
+        : nextFacingMode);
+
       if (isRecording && recorderRef.current?.state === 'recording') {
-        // Finish the current file segment before changing tracks; MediaRecorder
-        // does not reliably support changing a stream's track set mid-recording.
         pendingStreamRef.current = nextStream;
         setMessage('Switching camera… recording will continue in a new segment.');
         recorderRef.current.stop();
