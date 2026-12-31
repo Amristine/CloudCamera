@@ -9,8 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon.svg'],
       manifest: {
-        name: 'Cloudora',
-        short_name: 'Cloudora',
+        name: 'CloudCamera',
+        short_name: 'CloudCamera',
         description: 'Capture, keep, and access your videos.',
         theme_color: '#080A0F',
         background_color: '#080A0F',
