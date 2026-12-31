@@ -91,13 +91,21 @@ function App() {
             const sourceWidth = sourceVideo.videoWidth;
             const sourceHeight = sourceVideo.videoHeight;
             if (sourceWidth && sourceHeight) {
-              // Preserve the frame orientation supplied by Android Chrome.
-              // The previous fixed 180-degree landscape transform inverted
-              // front-camera frames when Android auto-rotate was enabled.
+              // Android Chrome can deliver front-camera landscape frames
+              // rotated 180 degrees while the rear camera is already upright.
+              // Correct only the front camera; leave rear-camera frames intact.
+              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode;
+              const isLandscape = window.matchMedia('(orientation: landscape)').matches;
               canvas.width = sourceWidth;
               canvas.height = sourceHeight;
+              context.save();
               context.clearRect(0, 0, canvas.width, canvas.height);
+              if (activeFacingMode === 'user' && isLandscape) {
+                context.translate(canvas.width, canvas.height);
+                context.rotate(Math.PI);
+              }
               context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
+              context.restore();
             }
             orientationFrame = window.requestAnimationFrame(drawFrame);
           };
