@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#080A0F">
+  <title>Privacy Policy — Cloudora</title>
+  <style>
+    :root{color-scheme:dark;font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;background:#080a0f;color:#e8edf3}
+    *{box-sizing:border-box}body{margin:0;line-height:1.7}.wrap{width:min(820px,calc(100% - 36px));margin:0 auto;padding:42px 0 72px}
+    a{color:#a7f3d0}header{display:flex;justify-content:space-between;align-items:center;margin-bottom:52px}.brand{color:#fff;text-decoration:none;font-weight:800;font-size:19px}
+    .eyebrow{color:#a7f3d0;font-size:11px;letter-spacing:2px;font-weight:800}h1{font-size:clamp(38px,7vw,58px);line-height:1.05;letter-spacing:-.05em;margin:12px 0}
+    .updated{color:#8c98a6;font-size:13px}h2{font-size:20px;margin:34px 0 8px;color:#fff}p,li{color:#b7c0cb;font-size:14px}li{margin:7px 0}.notice{border:1px solid #293541;background:#111820;padding:16px;border-radius:12px;margin:24px 0}
+    footer{border-top:1px solid #202a35;margin-top:50px;padding-top:20px;color:#81909f;font-size:12px}
+  </style>
+</head>
+<body><main class="wrap">
+<header><a class="brand" href="/">Cloudora</a><a href="/">Back to app</a></header>
+<div class="eyebrow">LEGAL</div><h1>Privacy Policy</h1>
+<p class="updated">Last updated: 31 December 2026</p>
+<p>This Privacy Policy explains how Cloudora handles information when you use the Cloudora browser app (the “Service”), including its camera recording and optional Google Drive upload features.</p>
+<div class="notice"><strong>In short:</strong> Browser recordings are saved on your device first. If you choose to upload a recording to Google Drive, Cloudora sends that selected recording to the Google account you authorize. Do not record or upload content unless you have the right to do so.</div>
+
+<h2>1. Information handled by Cloudora</h2>
+<ul>
+<li><strong>Recordings:</strong> Video and audio captured after you grant camera and microphone permission. In the current browser app, recordings are stored in your browser's local IndexedDB storage until you download or delete them, or your browser data is cleared.</li>
+<li><strong>Google Drive files:</strong> If you connect Google Drive and choose to upload a segment, the selected recording and basic file metadata (such as its generated filename and media type) are sent to Google Drive.</li>
+<li><strong>Connection information:</strong> Google provides an access token to authorize Drive actions. The current browser implementation keeps that token in page memory; it is not intentionally saved in browser storage by Cloudora. You may need to reconnect after refreshing the page or when the token expires.</li>
+<li><strong>Support messages:</strong> If you email us, we receive the information you include in that message, including your email address and message contents.</li>
+</ul>
+
+<h2>2. Camera and microphone</h2>
+<p>Cloudora requests camera and microphone access only when you start a recording or request a camera preview. You can deny or revoke these permissions in your browser settings. Cloudora does not start recording without your action.</p>
+
+<h2>3. Google Drive and Google API Services</h2>
+<p>Google Drive is optional. When you connect it, Cloudora requests the Google Drive <code>drive.file</code> permission. This scope is designed to let the app create and manage files it creates or that you explicitly open with the app, rather than granting general access to all files in your Drive.</p>
+<p>Cloudora uses the permission to create or find a folder named “Cloudora” and upload the recording segment you select. The uploaded file is stored in your Google Drive and is subject to Google's terms and privacy practices. Cloudora does not control Google's availability, storage limits, or handling of your data.</p>
+<p>You can stop using the connection by not uploading further files and revoke Cloudora's access from your Google Account's third-party connections page. Revoking access does not automatically delete files already uploaded to Drive; delete those files from Google Drive yourself.</p>
+<p>Cloudora's use and transfer of information received from Google APIs will comply with the Google API Services User Data Policy, including its Limited Use requirements.</p>
+
+<h2>4. Storage choices and retention</h2>
+<p>Local browser recordings remain on your device until you delete them, clear the browser's site data, or otherwise remove them. Downloaded copies are saved wherever your device or browser places downloads.</p>
+<p>Files uploaded to Google Drive remain in your Google Drive until you delete them. Deleting a local recording in Cloudora does not delete its Drive copy. Cloudora does not currently provide a central control to delete Drive uploads.</p>
+<p>The separate native Cloudora app may offer Cloudora-managed cloud storage. Any such upload and retention behavior will be described in the relevant app experience and updated policy before it is made available through this Service.</p>
+
+<h2>5. Sharing and disclosure</h2>
+<p>Cloudora does not make your recordings public. A file uploaded to Google Drive is governed by the sharing settings you choose in Google Drive. We may disclose information if required by applicable law or to respond to valid legal requests.</p>
+
+<h2>6. Security</h2>
+<p>We use browser and Google-provided security mechanisms, but no online service or local device storage can be guaranteed completely secure. Protect your device and Google account, use a screen lock, and avoid recording sensitive information unless necessary.</p>
+
+<h2>7. Children's privacy</h2>
+<p>Cloudora is not designed for children under 13, and we do not knowingly collect personal information from children under 13. If you believe a child has provided information to us, contact us.</p>
+
+<h2>8. Your choices and rights</h2>
+<p>You can deny camera or microphone permissions, use the app without connecting Google Drive, delete recordings stored locally, and revoke Google Drive access through your Google Account settings. Depending on where you live, you may have additional rights under applicable privacy laws. Contact us to ask about a privacy request.</p>
+
+<h2>9. Changes to this policy</h2>
+<p>We may update this policy as Cloudora's features change. We will update the date at the top when we publish a revision. Continued use after an update means the revised policy applies to future use.</p>
+
+<h2>10. Contact</h2>
+<p>For privacy questions or requests, contact <a href="mailto:waylord07@gmail.com">waylord07@gmail.com</a>.</p>
+<footer>© 2026 Cloudora · <a href="/terms">Terms of Service</a></footer>
+</main></body></html>
