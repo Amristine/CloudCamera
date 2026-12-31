@@ -91,23 +91,13 @@ function App() {
             const sourceWidth = sourceVideo.videoWidth;
             const sourceHeight = sourceVideo.videoHeight;
             if (sourceWidth && sourceHeight) {
-              // Use the browser's actual screen orientation, not raw motion
-              // sensor readings. Android may keep the screen locked while the
-              // device moves, and sensor readings can otherwise double-rotate
-              // a correctly oriented camera stream.
-              const screenAngle = window.screen.orientation?.angle ?? 0;
-              const isLandscape = window.matchMedia('(orientation: landscape)').matches;
-              const needsLandscapeCorrection = isLandscape && (screenAngle === 90 || screenAngle === 270);
+              // Preserve the frame orientation supplied by Android Chrome.
+              // The previous fixed 180-degree landscape transform inverted
+              // front-camera frames when Android auto-rotate was enabled.
               canvas.width = sourceWidth;
               canvas.height = sourceHeight;
-              context.save();
               context.clearRect(0, 0, canvas.width, canvas.height);
-              if (needsLandscapeCorrection) {
-                context.translate(canvas.width, canvas.height);
-                context.rotate(Math.PI);
-              }
               context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
-              context.restore();
             }
             orientationFrame = window.requestAnimationFrame(drawFrame);
           };
