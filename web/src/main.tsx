@@ -44,6 +44,7 @@ function App() {
   const [showConnectGate, setShowConnectGate] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
   const uploadingIdsRef = useRef(new Set<string>());
+  const physicalRotationRef = useRef<0 | 90 | -90>(0);
 
   const refreshRecordings = useCallback(async () => {
     try {
@@ -56,8 +57,22 @@ function App() {
   }, []);
 
   useEffect(() => {
+    // Device orientation sensors continue reporting physical rotation even
+    // when Android's screen auto-rotate is locked.
+    const updatePhysicalOrientation = (event: DeviceOrientationEvent) => {
+      const beta = event.beta;
+      const gamma = event.gamma;
+      if (beta === null || gamma === null) return;
+      if (Math.abs(gamma) > 45 && Math.abs(gamma) > Math.abs(beta) * 0.7) {
+        physicalRotationRef.current = gamma > 0 ? 90 : -90;
+      } else if (Math.abs(beta) > 45) {
+        physicalRotationRef.current = 0;
+      }
+    };
+    window.addEventListener('deviceorientation', updatePhysicalOrientation);
     void refreshRecordings();
     return () => {
+      window.removeEventListener('deviceorientation', updatePhysicalOrientation);
       continueRef.current = false;
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
@@ -77,8 +92,43 @@ function App() {
     const mimeType = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
       .find((type) => MediaRecorder.isTypeSupported(type));
     let recorder: MediaRecorder;
+    let orientationFrame = 0;
+    let recordingStream: MediaStream = stream;
     try {
-      recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const sourceVideo = videoRef.current;
+      if (sourceVideo && sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && 'captureStream' in HTMLCanvasElement.prototype) {
+        const canvas = document.createElement('canvas');
+        const context = canvas.getContext('2d');
+        if (context) {
+          const canvasStream = canvas.captureStream(30);
+          stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
+          const drawFrame = () => {
+            const sourceWidth = sourceVideo.videoWidth;
+            const sourceHeight = sourceVideo.videoHeight;
+            if (sourceWidth && sourceHeight) {
+              const rotation = physicalRotationRef.current;
+              const landscape = rotation !== 0;
+              canvas.width = landscape ? sourceHeight : sourceWidth;
+              canvas.height = landscape ? sourceWidth : sourceHeight;
+              context.save();
+              context.clearRect(0, 0, canvas.width, canvas.height);
+              if (rotation === 90) {
+                context.translate(canvas.width, 0);
+                context.rotate(Math.PI / 2);
+              } else if (rotation === -90) {
+                context.translate(0, canvas.height);
+                context.rotate(-Math.PI / 2);
+              }
+              context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
+              context.restore();
+            }
+            orientationFrame = window.requestAnimationFrame(drawFrame);
+          };
+          drawFrame();
+          recordingStream = canvasStream;
+        }
+      }
+      recorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
     } catch {
       setError('This browser cannot start a supported video recorder.');
       continueRef.current = false;
@@ -95,6 +145,7 @@ function App() {
       if (event.data.size > 0) chunks.push(event.data);
     };
     recorder.onerror = () => {
+      if (orientationFrame) window.cancelAnimationFrame(orientationFrame);
       setError('The browser reported a recording error.');
       continueRef.current = false;
       setIsRecording(false);
@@ -102,6 +153,7 @@ function App() {
       streamRef.current = null;
     };
     recorder.onstop = () => {
+      if (orientationFrame) window.cancelAnimationFrame(orientationFrame);
       const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
       const durationSeconds = Math.max(1, Math.round((Date.now() - segmentStartedAt) / 1000));
       const id = `web-recording-${segmentStartedAt}-${segmentNumber}`;
