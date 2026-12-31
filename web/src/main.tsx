@@ -118,7 +118,7 @@ function App() {
             setUploadingIds((current) => [...current, id]);
             try {
               const driveLink = await uploadRecordingToDrive(savedRecording);
-              const driveFileId = driveLink.match(/\/file\/d\/([^/]+)/)?.[1] ?? driveLink;
+              const driveFileId = driveLink;
               await markRecordingUploaded(id, driveFileId);
               setMessage('Segment saved locally and uploaded to Google Drive.');
             } catch (cause) {
@@ -240,7 +240,7 @@ function App() {
       const recording = await getRecording(id);
       if (!recording) throw new Error('Recording not found on this device.');
       const link = await uploadRecordingToDrive(recording);
-      const driveFileId = link.match(/\/file\/d\/([^/]+)/)?.[1] ?? link;
+      const driveFileId = link;
       await markRecordingUploaded(id, driveFileId);
       await refreshRecordings();
       driveConnectedRef.current = true;
