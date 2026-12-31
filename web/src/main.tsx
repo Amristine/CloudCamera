@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import { deleteRecording, getRecording, listRecordings, saveRecording, type LocalRecording } from './lib/recordingStore';
+import { connectGoogleDrive, isGoogleDriveConnected, uploadRecordingToDrive } from './lib/googleDrive';
 import './style.css';
 
 const SEGMENT_SECONDS = 30;
@@ -34,6 +35,9 @@ function App() {
   const [recordings, setRecordings] = useState<Omit<LocalRecording, 'blob'>[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
+  const [driveConnected, setDriveConnected] = useState(isGoogleDriveConnected());
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [uploadingIds, setUploadingIds] = useState<string[]>([]);
 
   const refreshRecordings = useCallback(async () => {
     try {
@@ -184,6 +188,37 @@ function App() {
     }
   };
 
+  const handleConnectDrive = async () => {
+    setDriveBusy(true);
+    setError('');
+    try {
+      await connectGoogleDrive();
+      setDriveConnected(true);
+      setMessage('Google Drive connected. You can upload saved segments.');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not connect Google Drive.');
+    } finally {
+      setDriveBusy(false);
+    }
+  };
+
+  const uploadToDrive = async (id: string) => {
+    setUploadingIds((current) => [...current, id]);
+    setError('');
+    try {
+      const recording = await getRecording(id);
+      if (!recording) throw new Error('Recording not found on this device.');
+      const link = await uploadRecordingToDrive(recording);
+      setDriveConnected(true);
+      setMessage('Uploaded to your Google Drive.');
+      window.open(link, '_blank', 'noopener,noreferrer');
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Google Drive upload failed.');
+    } finally {
+      setUploadingIds((current) => current.filter((item) => item !== id));
+    }
+  };
+
   const removeRecording = async (id: string) => {
     if (!window.confirm('Delete this recording from this device?')) return;
     await deleteRecording(id);
@@ -253,6 +288,20 @@ function App() {
           <p className="privacy-note">Camera and microphone are requested only when you start recording. Segments stay in this browser until you download or delete them.</p>
         </section>
 
+        <section className="storage-card">
+          <div className="storage-copy">
+            <div className="eyebrow">CHOOSE WHERE TO KEEP YOUR VIDEOS</div>
+            <h2>Storage destinations</h2>
+            <p>Recordings stay on this device first. You can send individual segments to your own Google Drive whenever you choose.</p>
+          </div>
+          <div className="drive-option">
+            <div className="drive-icon">G</div>
+            <div className="drive-details"><strong>Google Drive</strong><span>{driveConnected ? 'Connected for this session' : 'Optional · your Google account'}</span></div>
+            <button className="secondary-button drive-connect" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? 'Connecting…' : driveConnected ? 'Reconnect' : 'Connect'}</button>
+          </div>
+          <p className="storage-footnote">Cloudora Cloud (R2) remains part of the product. Its browser upload flow will be enabled separately; this PWA currently saves recordings locally and supports optional Google Drive uploads.</p>
+        </section>
+
         <section className="library">
           <div className="library-heading">
             <div><div className="eyebrow">ON THIS DEVICE</div><h2>Your recordings</h2></div>
@@ -270,6 +319,7 @@ function App() {
                     <span>{formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)} · {recording.mimeType.split(';')[0]}</span>
                   </div>
                   <button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button>
+                  <button className="text-button" disabled={uploadingIds.includes(recording.id)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id) ? 'Uploading…' : 'Drive'}</button>
                   <button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button>
                 </article>
               ))}
