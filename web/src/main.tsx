@@ -24,6 +24,7 @@ function App() {
   const recorderRef = useRef<MediaRecorder | null>(null);
   const continueRef = useRef(false);
   const segmentStartedAtRef = useRef(0);
+  const recordingStartedAtRef = useRef(0);
   const sequenceRef = useRef(0);
   const [isRecording, setIsRecording] = useState(false);
   const [isStarting, setIsStarting] = useState(false);
@@ -55,7 +56,7 @@ function App() {
   useEffect(() => {
     if (!isRecording) return;
     const timer = window.setInterval(() => {
-      setElapsed(Math.floor((Date.now() - segmentStartedAtRef.current) / 1000) + (sequenceRef.current - 1) * SEGMENT_SECONDS);
+      setElapsed(Math.floor((Date.now() - recordingStartedAtRef.current) / 1000));
     }, 500);
     return () => window.clearInterval(timer);
   }, [isRecording]);
@@ -76,6 +77,8 @@ function App() {
     }
 
     const chunks: BlobPart[] = [];
+    const segmentNumber = sequenceRef.current;
+    sequenceRef.current += 1;
     const segmentStartedAt = Date.now();
     segmentStartedAtRef.current = segmentStartedAt;
     recorder.ondataavailable = (event) => {
@@ -85,11 +88,13 @@ function App() {
       setError('The browser reported a recording error.');
       continueRef.current = false;
       setIsRecording(false);
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
     };
     recorder.onstop = () => {
       const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
       const durationSeconds = Math.max(1, Math.round((Date.now() - segmentStartedAt) / 1000));
-      const id = `web-recording-${Date.now()}-${sequenceRef.current}`;
+      const id = `web-recording-${segmentStartedAt}-${segmentNumber}`;
       if (blob.size > 0) {
         void saveRecording({
           id,
@@ -134,12 +139,12 @@ function App() {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      sequenceRef.current = 0;
+      sequenceRef.current = 1;
+      recordingStartedAtRef.current = Date.now();
       setElapsed(0);
       continueRef.current = true;
       setIsRecording(true);
       setMessage('Recording · saving a new local segment every 30 seconds');
-      sequenceRef.current = 1;
       startSegment();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not access the camera.');
