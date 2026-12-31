@@ -113,7 +113,7 @@ function App() {
         void saveRecording(savedRecording).then(async () => {
           await refreshRecordings();
           // Upload each segment once. The uploaded marker is persisted in IndexedDB.
-          if (driveConnectedRef.current && !savedRecording.driveFileId && !uploadingIdsRef.current.has(id)) {
+          if (driveConnectedRef.current && !uploadingIdsRef.current.has(id)) {
             uploadingIdsRef.current.add(id);
             setUploadingIds((current) => [...current, id]);
             try {
