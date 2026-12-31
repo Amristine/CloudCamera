@@ -298,47 +298,40 @@ function App() {
   return (
     <main className="app-shell">
       <header className="topbar">
-        <a className="brand" href="/" aria-label="Cloudora home"><span className="brand-mark"><span /></span><span className="brand-name">cloudora</span></a>
-        <div className="topbar-center"><span className="workspace-dot" /> PERSONAL WORKSPACE</div>
-        <div className="topbar-right"><span className={driveConnected ? "connection-state is-connected" : "connection-state"}><span className="state-dot" />{driveConnected ? "Drive connected" : "Local storage"}</span><span className="avatar">C</span></div>
+        <a className="brand" href="/" aria-label="Cloudora home">
+          <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span>
+          <span className="brand-name">cloudora</span>
+        </a>
+        <div className="topbar-right"><span className={driveConnected ? "connection-state is-connected" : "connection-state"}><span className="state-dot" />{driveConnected ? "Drive connected" : "Drive not connected"}</span></div>
       </header>
       <div className="page-content">
-        <section className="page-heading"><div><div className="section-kicker">YOUR CREATIVE SPACE <span>/</span> CAMERA</div><h1>Make the moment <em>yours.</em></h1><p>Capture directly from your browser. Your recordings are saved on this device, with Google Drive when you need it.</p></div><div className="heading-meta"><span className="live-indicator" /> PRIVATE SESSION <span className="meta-divider" /> AUTO-SAVE ON</div></section>
-        <div className="studio-grid">
-          <section className="camera-panel" aria-label="Camera recorder">
-            <div className="panel-topline"><div className="panel-label"><span className="tiny-camera-icon">◉</span> CAMERA STUDIO</div><div className={isRecording ? "capture-state recording-state" : "capture-state"}><span />{isRecording ? "RECORDING" : "STANDBY"}</div></div>
-            <div className="preview-frame"><video ref={videoRef} autoPlay muted playsInline />{!isRecording && !streamRef.current && <div className="preview-placeholder"><div className="lens-mark"><span /></div><strong>Your frame starts here.</strong><span>Turn on your camera when you’re ready.</span></div>}<div className="preview-corner top-left" /><div className="preview-corner top-right" /><div className="preview-corner bottom-left" /><div className="preview-corner bottom-right" />{isRecording && <div className="recording-timer"><span />{formatTime(elapsed)}</div>}<div className="preview-format">HD <span>·</span> 16:9</div></div>
-            <div className="control-bar"><button className="camera-switch" onClick={switchCamera} disabled={isRecording || isStarting} aria-label="Switch camera"><span className="switch-icon">↻</span><span>Flip camera</span></button><div className="record-control-wrap"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting camera…" : isRecording ? "Stop recording" : "Start recording"}</button></div><div className="capture-duration">{isRecording ? formatTime(elapsed) : "READY TO CAPTURE"}</div></div>
-            <div className="camera-feedback"><span className="feedback-mark">i</span><span>{message}</span></div>{error && <p className="error-line" role="alert">{error}</p>}
-          </section>
-          <aside className="side-column">
-            <section className="side-card storage-panel"><div className="side-card-heading"><span className="side-icon">↗</span><span>YOUR STORAGE</span><span className="panel-index">01</span></div><h2>Keep it close.<br /><em>Back it up.</em></h2><p>Your videos are saved to this browser first. Connect Drive to keep a cloud copy of every new segment.</p><div className="drive-account"><div className="drive-logo"><span className="drive-triangle">▲</span></div><div className="drive-account-copy"><strong>Google Drive</strong><span>{driveConnected ? "Connected to your account" : "Cloud backup destination"}</span></div><span className={driveConnected ? "drive-status active" : "drive-status"} /></div><button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect Google Drive" : "Connect Google Drive"} <span>↗</span></button><div className="storage-assurance"><span>✓</span> Your local recordings stay on this device.</div></section>
-            <section className="side-card privacy-panel"><div className="side-card-heading"><span className="side-icon">✳</span><span>MADE TO BE PRIVATE</span><span className="panel-index">02</span></div><h3>Your camera.<br />Your control.</h3><p>Camera and microphone access begins only when you press record. Nothing is streamed to Cloudora.</p><a href="/privacy">Explore our privacy approach <span>↗</span></a></section>
-          </aside>
-        </div>
-        <section className="library-section"><div className="library-header"><div><div className="section-kicker">THE GOOD STUFF <span>/</span> YOUR DEVICE</div><h2>Your recordings <span className="recording-count">{recordings.length.toString().padStart(2, "0")}</span></h2></div><div className="library-caption"><span className="library-dot" /> STORED LOCALLY</div></div>
-          {isLoading ? <p className="empty-state">Loading your recordings…</p> : recordings.length === 0 ? <div className="empty-state"><span className="empty-symbol">▤</span><div><strong>Your library is waiting.</strong><span>Your captured moments will appear here after you stop recording.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><div className="recording-index">{String(index+1).padStart(2,"0")}</div><div className="recording-art"><span>▶</span></div><div className="recording-info"><strong>Cloudora capture {String(index+1).padStart(2,"0")}</strong><span>{new Date(recording.createdAt).toLocaleString()} <i>·</i> {formatTime(recording.durationSeconds)} <i>·</i> {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "IN DRIVE" : "ON DEVICE"}</span><div className="recording-actions"><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload to Drive"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div></article>)}</div>}
+        <section className="page-heading">
+          <div><h1>Camera</h1><p>Record a video and save it to your library.</p></div>
+        </section>
+        <section className="camera-panel" aria-label="Camera recorder">
+          <div className="preview-frame">
+            <video ref={videoRef} autoPlay muted playsInline />
+            {!isRecording && !streamRef.current && <div className="preview-placeholder"><div className="lens-mark"><span /></div><strong>Camera preview</strong><span>Your camera will appear here.</span></div>}
+            {isRecording && <div className="recording-timer"><span />{formatTime(elapsed)}</div>}
+          </div>
+          <div className="control-bar">
+            <button className="camera-switch" onClick={switchCamera} disabled={isRecording || isStarting}><span className="switch-icon">↻</span> Switch camera</button>
+            <div className="record-control-wrap"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting…" : isRecording ? "Stop recording" : "Start recording"}</button></div>
+          </div>
+          {error && <p className="error-line" role="alert">{error}</p>}
+          <p className="camera-feedback">{message}</p>
+        </section>
+        <section className="simple-storage">
+          <div><strong>Google Drive</strong><span>{driveConnected ? "Connected. New recordings upload automatically." : "Connect to back up new recordings automatically."}</span></div>
+          <button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect" : "Connect"}</button>
+        </section>
+        <section className="library-section">
+          <div className="library-header"><div><h2>Your recordings <span className="recording-count">{recordings.length}</span></h2></div></div>
+          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><div className="recording-art"><span>▶</span></div><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : "On device"}</span><div className="recording-actions"><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div></article>)}</div>}
         </section>
       </div>
-      <footer className="app-footer"><span>© CLOUDORA</span><span>CAPTURE WITH INTENTION.</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
-      {showConnectGate && (
-        <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title">
-          <div className="connect-gate-card">
-            <button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close connect screen">×</button>
-            <div className="gate-brand"><span className="brand-mark"><span /></span><span className="brand-name">cloudora</span></div>
-            <div className="gate-icon">↗</div>
-            <div className="section-kicker">ONE QUICK SETUP</div>
-            <h2 id="connect-gate-title">Connect your<br /><em>Google Drive.</em></h2>
-            <p>Before you start recording, connect Google Drive so Cloudora can automatically back up each video segment to your account.</p>
-            <div className="gate-benefit"><span>✓</span> Automatic backup for new recordings</div>
-            <div className="gate-benefit"><span>✓</span> Your videos remain saved on this device too</div>
-            <button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"} <span>↗</span></button>
-            {error && <p className="error-line" role="alert">{error}</p>}
-            <button className="gate-back" onClick={() => setShowConnectGate(false)}>Back to camera</button>
-            <small>Cloudora requests access only to files it creates or that you choose to open with it.</small>
-          </div>
-        </div>
-      )}
+      <footer className="app-footer"><span>© Cloudora</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
+      {showConnectGate && <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title"><div className="connect-gate-card"><button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close">×</button><div className="gate-brand"><span className="brand-mark"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span><span className="brand-name">cloudora</span></div><h2 id="connect-gate-title">Connect Google Drive</h2><p>Connect your account to back up your recordings automatically.</p><button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"}</button>{error && <p className="error-line" role="alert">{error}</p>}<button className="gate-back" onClick={() => setShowConnectGate(false)}>Cancel</button></div></div>}
     </main>
   );
 }
