@@ -94,8 +94,10 @@ function App() {
               // Android Chrome can deliver front-camera landscape frames
               // rotated 180 degrees while the rear camera is already upright.
               // Correct only the front camera; leave rear-camera frames intact.
-              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode;
-              const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode ?? facingMode;
+              // Use the actual camera frame dimensions. Screen orientation can
+              // disagree with the camera stream on Android when auto-rotate is on.
+              const isLandscape = sourceWidth > sourceHeight;
               canvas.width = sourceWidth;
               canvas.height = sourceHeight;
               context.save();
@@ -198,7 +200,7 @@ function App() {
     window.setTimeout(() => {
       if (recorder.state === 'recording') recorder.stop();
     }, SEGMENT_SECONDS * 1000);
-  }, [refreshRecordings]);
+  }, [refreshRecordings, facingMode]);
 
   const startRecording = async () => {
     if (isStarting || isRecording) return;
