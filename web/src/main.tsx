@@ -36,6 +36,7 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const [driveConnected, setDriveConnected] = useState(isGoogleDriveConnected());
+  const driveConnectedRef = useRef(isGoogleDriveConnected());
   const [driveBusy, setDriveBusy] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
 
@@ -100,14 +101,30 @@ function App() {
       const durationSeconds = Math.max(1, Math.round((Date.now() - segmentStartedAt) / 1000));
       const id = `web-recording-${segmentStartedAt}-${segmentNumber}`;
       if (blob.size > 0) {
-        void saveRecording({
+        const savedRecording = {
           id,
           createdAt: segmentStartedAt,
           durationSeconds,
           sizeBytes: blob.size,
           mimeType: blob.type || 'video/webm',
           blob,
-        }).then(() => refreshRecordings()).catch((cause) => {
+        };
+        void saveRecording(savedRecording).then(async () => {
+          await refreshRecordings();
+          // Upload completed segments automatically when Drive is connected and its token is still valid.
+          if (driveConnectedRef.current && isGoogleDriveConnected()) {
+            setUploadingIds((current) => [...current, id]);
+            try {
+              await uploadRecordingToDrive(savedRecording);
+              setMessage('Segment saved locally and uploaded to Google Drive.');
+            } catch (cause) {
+              setError(cause instanceof Error ? cause.message : 'Automatic Google Drive upload failed. Reconnect Drive and retry this segment.');
+              setMessage('Segment saved locally. Google Drive upload needs attention.');
+            } finally {
+              setUploadingIds((current) => current.filter((item) => item !== id));
+            }
+          }
+        }).catch((cause) => {
           setError(cause instanceof Error ? cause.message : 'Could not save this segment locally.');
         });
       }
@@ -193,8 +210,9 @@ function App() {
     setError('');
     try {
       await connectGoogleDrive();
+      driveConnectedRef.current = true;
       setDriveConnected(true);
-      setMessage('Google Drive connected. You can upload saved segments.');
+      setMessage('Google Drive connected. New completed segments will upload automatically.');
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not connect Google Drive.');
     } finally {
@@ -209,6 +227,7 @@ function App() {
       const recording = await getRecording(id);
       if (!recording) throw new Error('Recording not found on this device.');
       const link = await uploadRecordingToDrive(recording);
+      driveConnectedRef.current = true;
       setDriveConnected(true);
       setMessage('Uploaded to your Google Drive.');
       window.open(link, '_blank', 'noopener,noreferrer');
@@ -292,14 +311,14 @@ function App() {
           <div className="storage-copy">
             <div className="eyebrow">CHOOSE WHERE TO KEEP YOUR VIDEOS</div>
             <h2>Storage destinations</h2>
-            <p>Recordings stay on this device first. You can send individual segments to your own Google Drive whenever you choose.</p>
+            <p>Recordings stay on this device first. Connect Google Drive once and each new completed segment will upload automatically. You can also upload older segments manually.</p>
           </div>
           <div className="drive-option">
             <div className="drive-icon">G</div>
-            <div className="drive-details"><strong>Google Drive</strong><span>{driveConnected ? 'Connected for this session' : 'Optional · your Google account'}</span></div>
+            <div className="drive-details"><strong>Google Drive</strong><span>{driveConnected ? 'Connected · new segments upload automatically' : 'Optional · connect to enable automatic uploads'}</span></div>
             <button className="secondary-button drive-connect" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? 'Connecting…' : driveConnected ? 'Reconnect' : 'Connect'}</button>
           </div>
-          <p className="storage-footnote">Cloudora Cloud (R2) remains part of the product. Its browser upload flow will be enabled separately; this PWA currently saves recordings locally and supports optional Google Drive uploads.</p>
+          <p className="storage-footnote">Recordings are always saved locally first. Automatic Drive uploads apply to new segments while your Google connection is active. Older segments can still be uploaded manually.</p>
         </section>
 
         <section className="library">
