@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { deleteRecording, getRecording, listRecordings, saveRecording, type LocalRecording } from './lib/recordingStore';
+import { deleteRecording, getRecording, listRecordings, markRecordingUploaded, saveRecording, type LocalRecording } from './lib/recordingStore';
 import { connectGoogleDrive, isGoogleDriveConnected, uploadRecordingToDrive } from './lib/googleDrive';
 import './style.css';
 
@@ -39,6 +39,7 @@ function App() {
   const driveConnectedRef = useRef(isGoogleDriveConnected());
   const [driveBusy, setDriveBusy] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
+  const uploadingIdsRef = useRef(new Set<string>());
 
   const refreshRecordings = useCallback(async () => {
     try {
@@ -111,17 +112,22 @@ function App() {
         };
         void saveRecording(savedRecording).then(async () => {
           await refreshRecordings();
-          // Upload completed segments automatically when Drive is connected and its token is still valid.
-          if (driveConnectedRef.current) {
+          // Upload each segment once. The uploaded marker is persisted in IndexedDB.
+          if (driveConnectedRef.current && !savedRecording.driveFileId && !uploadingIdsRef.current.has(id)) {
+            uploadingIdsRef.current.add(id);
             setUploadingIds((current) => [...current, id]);
             try {
-              await uploadRecordingToDrive(savedRecording);
+              const driveLink = await uploadRecordingToDrive(savedRecording);
+              const driveFileId = driveLink.match(/\/file\/d\/([^/]+)/)?.[1] ?? driveLink;
+              await markRecordingUploaded(id, driveFileId);
               setMessage('Segment saved locally and uploaded to Google Drive.');
             } catch (cause) {
               setError(cause instanceof Error ? cause.message : 'Automatic Google Drive upload failed. Reconnect Drive and retry this segment.');
               setMessage('Segment saved locally. Google Drive upload needs attention.');
             } finally {
+              uploadingIdsRef.current.delete(id);
               setUploadingIds((current) => current.filter((item) => item !== id));
+              await refreshRecordings();
             }
           }
         }).catch((cause) => {
@@ -221,12 +227,22 @@ function App() {
   };
 
   const uploadToDrive = async (id: string) => {
+    if (uploadingIdsRef.current.has(id)) return;
+    const existing = await getRecording(id);
+    if (existing?.driveFileId) {
+      setMessage('This segment is already uploaded to Google Drive.');
+      return;
+    }
+    uploadingIdsRef.current.add(id);
     setUploadingIds((current) => [...current, id]);
     setError('');
     try {
       const recording = await getRecording(id);
       if (!recording) throw new Error('Recording not found on this device.');
       const link = await uploadRecordingToDrive(recording);
+      const driveFileId = link.match(/\/file\/d\/([^/]+)/)?.[1] ?? link;
+      await markRecordingUploaded(id, driveFileId);
+      await refreshRecordings();
       driveConnectedRef.current = true;
       setDriveConnected(true);
       setMessage('Uploaded to your Google Drive.');
@@ -234,6 +250,7 @@ function App() {
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Google Drive upload failed.');
     } finally {
+      uploadingIdsRef.current.delete(id);
       setUploadingIds((current) => current.filter((item) => item !== id));
     }
   };
@@ -338,7 +355,7 @@ function App() {
                     <span>{formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)} · {recording.mimeType.split(';')[0]}</span>
                   </div>
                   <button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button>
-                  <button className="text-button" disabled={uploadingIds.includes(recording.id)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id) ? 'Uploading…' : 'Drive'}</button>
+                  <button className="text-button" disabled={uploadingIds.includes(recording.id) || Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id) ? 'Uploading…' : recording.driveFileId ? 'Uploaded' : 'Drive'}</button>
                   <button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button>
                 </article>
               ))}
