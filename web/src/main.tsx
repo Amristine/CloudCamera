@@ -22,6 +22,7 @@ function formatSize(bytes: number) {
 function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
+  const activeFacingModeRef = useRef<'user' | 'environment'>('environment');
   const pendingStreamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const continueRef = useRef(false);
@@ -94,7 +95,7 @@ function App() {
               // Android Chrome can deliver front-camera landscape frames
               // rotated 180 degrees while the rear camera is already upright.
               // Correct only the front camera; leave rear-camera frames intact.
-              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode ?? facingMode;
+              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode ?? activeFacingModeRef.current;
               // Use the actual camera frame dimensions. Screen orientation can
               // disagree with the camera stream on Android when auto-rotate is on.
               const isLandscape = sourceWidth > sourceHeight;
@@ -182,6 +183,8 @@ function App() {
         pendingStreamRef.current = null;
         streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = pendingStream;
+        const pendingFacingMode = pendingStream.getVideoTracks()[0]?.getSettings().facingMode;
+        activeFacingModeRef.current = pendingFacingMode === 'user' || pendingFacingMode === 'environment' ? pendingFacingMode : (activeFacingModeRef.current === 'user' ? 'environment' : 'user');
         if (videoRef.current) {
           videoRef.current.srcObject = pendingStream;
           void videoRef.current.play().catch(() => setError('Camera switched, but the preview could not restart.'));
@@ -200,7 +203,7 @@ function App() {
     window.setTimeout(() => {
       if (recorder.state === 'recording') recorder.stop();
     }, SEGMENT_SECONDS * 1000);
-  }, [refreshRecordings, facingMode]);
+  }, [refreshRecordings]);
 
   const startRecording = async () => {
     if (isStarting || isRecording) return;
@@ -220,6 +223,8 @@ function App() {
         audio: true,
       });
       streamRef.current = stream;
+      const startedFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode;
+      activeFacingModeRef.current = startedFacingMode === 'user' || startedFacingMode === 'environment' ? startedFacingMode : facingMode;
       setHasCameraPreview(true);
       const actualFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode;
       if (actualFacingMode === 'user' || actualFacingMode === 'environment') setFacingMode(actualFacingMode);
