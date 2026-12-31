@@ -44,7 +44,6 @@ function App() {
   const [showConnectGate, setShowConnectGate] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
   const uploadingIdsRef = useRef(new Set<string>());
-  const physicalRotationRef = useRef<0 | 90 | -90>(0);
 
   const refreshRecordings = useCallback(async () => {
     try {
@@ -57,22 +56,8 @@ function App() {
   }, []);
 
   useEffect(() => {
-    // Device orientation sensors continue reporting physical rotation even
-    // when Android's screen auto-rotate is locked.
-    const updatePhysicalOrientation = (event: DeviceOrientationEvent) => {
-      const beta = event.beta;
-      const gamma = event.gamma;
-      if (beta === null || gamma === null) return;
-      if (Math.abs(gamma) > 45 && Math.abs(gamma) > Math.abs(beta) * 0.7) {
-        physicalRotationRef.current = gamma > 0 ? 90 : -90;
-      } else if (Math.abs(beta) > 45) {
-        physicalRotationRef.current = 0;
-      }
-    };
-    window.addEventListener('deviceorientation', updatePhysicalOrientation);
     void refreshRecordings();
     return () => {
-      window.removeEventListener('deviceorientation', updatePhysicalOrientation);
       continueRef.current = false;
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
@@ -106,18 +91,20 @@ function App() {
             const sourceWidth = sourceVideo.videoWidth;
             const sourceHeight = sourceVideo.videoHeight;
             if (sourceWidth && sourceHeight) {
-              const rotation = physicalRotationRef.current;
-              const landscape = rotation !== 0;
-              canvas.width = landscape ? sourceHeight : sourceWidth;
-              canvas.height = landscape ? sourceWidth : sourceHeight;
+              // Use the browser's actual screen orientation, not raw motion
+              // sensor readings. Android may keep the screen locked while the
+              // device moves, and sensor readings can otherwise double-rotate
+              // a correctly oriented camera stream.
+              const screenAngle = window.screen.orientation?.angle ?? 0;
+              const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+              const needsLandscapeCorrection = isLandscape && (screenAngle === 90 || screenAngle === 270);
+              canvas.width = sourceWidth;
+              canvas.height = sourceHeight;
               context.save();
               context.clearRect(0, 0, canvas.width, canvas.height);
-              if (rotation === 90) {
-                context.translate(canvas.width, 0);
-                context.rotate(Math.PI / 2);
-              } else if (rotation === -90) {
-                context.translate(0, canvas.height);
-                context.rotate(-Math.PI / 2);
+              if (needsLandscapeCorrection) {
+                context.translate(canvas.width, canvas.height);
+                context.rotate(Math.PI);
               }
               context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
               context.restore();
