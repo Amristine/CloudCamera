@@ -112,7 +112,7 @@ function App() {
         void saveRecording(savedRecording).then(async () => {
           await refreshRecordings();
           // Upload completed segments automatically when Drive is connected and its token is still valid.
-          if (driveConnectedRef.current && isGoogleDriveConnected()) {
+          if (driveConnectedRef.current) {
             setUploadingIds((current) => [...current, id]);
             try {
               await uploadRecordingToDrive(savedRecording);
@@ -165,7 +165,7 @@ function App() {
       setElapsed(0);
       continueRef.current = true;
       setIsRecording(true);
-      setMessage('Recording · saving a new local segment every 30 seconds');
+      setMessage(driveConnectedRef.current ? 'Recording · each completed 30-second segment will upload to Google Drive.' : 'Recording · saving a new local segment every 30 seconds. Connect Drive to enable automatic uploads.');
       startSegment();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not access the camera.');
