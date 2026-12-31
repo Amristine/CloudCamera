@@ -4,6 +4,8 @@ export type LocalRecording = {
   durationSeconds: number;
   sizeBytes: number;
   mimeType: string;
+  driveFileId?: string;
+  driveUploadedAt?: number;
   blob: Blob;
 };
 
@@ -69,4 +71,15 @@ export async function deleteRecording(id: string): Promise<void> {
     transaction.onerror = () => reject(transaction.error ?? new Error('Could not delete recording.'));
   });
   database.close();
+}
+
+
+export async function markRecordingUploaded(id: string, driveFileId: string): Promise<void> {
+  const recording = await getRecording(id);
+  if (!recording) throw new Error('Recording not found in local storage.');
+  await saveRecording({
+    ...recording,
+    driveFileId,
+    driveUploadedAt: Date.now(),
+  });
 }
