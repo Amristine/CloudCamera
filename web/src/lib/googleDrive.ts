@@ -110,8 +110,16 @@ export async function uploadRecordingToDrive(
   const token = await getAccessToken();
   const folderId = await getCloudoraFolder(token);
   const extension = recording.mimeType.includes('mp4') ? 'mp4' : 'webm';
+  const fileName = `CloudCamera-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}-${recording.id}.${extension}`;
+  const duplicateQuery = encodeURIComponent(`name = '${fileName}' and '${folderId}' in parents and trashed = false`);
+  const duplicateResponse = await driveRequest(`https://www.googleapis.com/drive/v3/files?q=${duplicateQuery}&fields=files(id,webViewLink)&pageSize=1`, {}, token);
+  const duplicateResult = await duplicateResponse.json() as { files?: Array<{ id: string; webViewLink?: string }> };
+  if (duplicateResult.files?.[0]) {
+    const existing = duplicateResult.files[0];
+    return existing.webViewLink ?? `https://drive.google.com/file/d/${existing.id}/view`;
+  }
   const metadata = {
-    name: `CloudCamera-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}-${recording.id}.${extension}`,
+    name: fileName,
     mimeType: recording.mimeType || 'application/octet-stream',
     parents: [folderId],
   };
