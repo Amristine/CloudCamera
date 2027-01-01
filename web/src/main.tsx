@@ -121,21 +121,12 @@ function App() {
             const sourceWidth = sourceVideo.videoWidth;
             const sourceHeight = sourceVideo.videoHeight;
             if (sourceWidth && sourceHeight) {
-              // Keep the existing front-camera landscape orientation correction.
-              // Some laptop webcam/browser combinations also need this correction.
-              const activeFacingMode = stream.getVideoTracks()[0]?.getSettings().facingMode ?? activeFacingModeRef.current;
-              const isLandscape = sourceWidth > sourceHeight;
-              const needsFrontCameraCorrection = activeFacingMode === 'user' && isLandscape;
               if (canvas.width !== sourceWidth || canvas.height !== sourceHeight) {
                 canvas.width = sourceWidth;
                 canvas.height = sourceHeight;
               }
               context.save();
               context.clearRect(0, 0, canvas.width, canvas.height);
-              if (needsFrontCameraCorrection) {
-                context.translate(canvas.width, canvas.height);
-                context.rotate(Math.PI);
-              }
               context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
               context.restore();
             }
