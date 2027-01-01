@@ -415,7 +415,7 @@ function App() {
     } catch { setError('Could not enter fullscreen mode.'); }
   };
 
-  const uploadToDrive = async (id: string) => {
+  const uploadToDrive = async (id: string, openAfterUpload = true) => {
     if (uploadingIdsRef.current.has(id)) return;
     const existing = await getRecording(id);
     if (existing?.driveFileId) {
@@ -436,7 +436,7 @@ function App() {
       driveConnectedRef.current = true;
       setDriveConnected(true);
       setMessage('Uploaded to your Google Drive.');
-      window.open(link, '_blank', 'noopener,noreferrer');
+      if (openAfterUpload) window.open(link, '_blank', 'noopener,noreferrer');
     } catch (cause) {
       setFailedUploadIds((current) => [...new Set([...current, id])]);
       setError(cause instanceof Error ? cause.message : 'Google Drive upload failed.');
@@ -445,6 +445,40 @@ function App() {
       setUploadingIds((current) => current.filter((item) => item !== id));
     }
   };
+
+  // Retry the local backup queue whenever the browser comes back online.
+  // Uploads remain idempotent because uploadRecordingToDrive checks Drive for
+  // the segment's deterministic filename before creating a new file.
+  useEffect(() => {
+    if (!driveConnected || backupMode !== 'automatic') return;
+    let active = true;
+    let retrying = false;
+    const retryPendingUploads = async () => {
+      if (!active || retrying || !navigator.onLine || !driveConnectedRef.current) return;
+      retrying = true;
+      try {
+        const pending = (await listRecordings()).filter((item) => !item.driveFileId);
+        for (const item of pending) {
+          if (!active || !navigator.onLine) break;
+          await uploadToDrive(item.id, false);
+        }
+      } finally {
+        retrying = false;
+      }
+    };
+    const onOnline = () => {
+      setMessage('Internet connection restored. Uploading pending recordings to Google Drive…');
+      void retryPendingUploads();
+    };
+    window.addEventListener('online', onOnline);
+    const timer = window.setInterval(() => void retryPendingUploads(), 20000);
+    if (navigator.onLine) void retryPendingUploads();
+    return () => {
+      active = false;
+      window.removeEventListener('online', onOnline);
+      window.clearInterval(timer);
+    };
+  }, [driveConnected, backupMode]);
 
   const openRecording = async (id: string) => {
     const recording = await getRecording(id);
