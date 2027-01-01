@@ -112,3 +112,24 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
 .camera-panel:fullscreen .preview-frame{flex:1;min-height:0;aspect-ratio:auto}
 .camera-panel:fullscreen .preview-frame video{object-fit:contain}
 @media(max-width:600px){.mobile-camera-tools{justify-content:space-between}.camera-tool{flex:1}.simple-storage{align-items:stretch;flex-direction:column}.drive-buttons{display:grid;grid-template-columns:1fr 1fr}.drive-action{padding-inline:10px}.record-button,.settings-button,.camera-switch{min-height:54px}}
+
+
+/* Keep the footer readable on narrow screens. */
+@media(max-width:600px){
+  .app-footer{
+    flex-direction:column;
+    align-items:flex-start;
+    justify-content:flex-start;
+    gap:14px;
+    margin-top:32px;
+    padding:20px 0 26px;
+    line-height:1.5;
+  }
+  .app-footer>span:nth-child(2){
+    max-width:100%;
+    overflow-wrap:anywhere;
+  }
+  .app-footer nav{
+    gap:20px;
+  }
+}
