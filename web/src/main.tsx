@@ -6,7 +6,7 @@ import { connectGoogleDrive, isGoogleDriveConnected, uploadRecordingToDrive } fr
 import './style.css';
 
 const SEGMENT_SECONDS = 30;
-const DEFAULT_RECORDING_SETTINGS = { resolution: '1080p', frameRate: 30, videoBitrate: 8000000, audioBitrate: 128000 };
+const DEFAULT_RECORDING_SETTINGS = { resolution: '720p', frameRate: 30, videoBitrate: 4000000, audioBitrate: 96000 };
 type RecordingSettings = typeof DEFAULT_RECORDING_SETTINGS;
 
 function RecordingThumbnail({ id, onOpen }: { id: string; onOpen: () => void }) {
@@ -195,36 +195,10 @@ function App() {
     const mimeType = ['video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm']
       .find((type) => MediaRecorder.isTypeSupported(type));
     let recorder: MediaRecorder;
-    let orientationFrame = 0;
-    let recordingStream: MediaStream = stream;
     try {
-      const sourceVideo = videoRef.current;
-      if (sourceVideo && sourceVideo.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && 'captureStream' in HTMLCanvasElement.prototype) {
-        const canvas = document.createElement('canvas');
-        const context = canvas.getContext('2d');
-        if (context) {
-          const canvasStream = canvas.captureStream(recordingSettings.frameRate);
-          stream.getAudioTracks().forEach((track) => canvasStream.addTrack(track));
-          const drawFrame = () => {
-            const sourceWidth = sourceVideo.videoWidth;
-            const sourceHeight = sourceVideo.videoHeight;
-            if (sourceWidth && sourceHeight) {
-              if (canvas.width !== sourceWidth || canvas.height !== sourceHeight) {
-                canvas.width = sourceWidth;
-                canvas.height = sourceHeight;
-              }
-              context.save();
-              context.clearRect(0, 0, canvas.width, canvas.height);
-              context.drawImage(sourceVideo, 0, 0, sourceWidth, sourceHeight);
-              context.restore();
-            }
-            orientationFrame = window.requestAnimationFrame(drawFrame);
-          };
-          drawFrame();
-          recordingStream = canvasStream;
-        }
-      }
-      recorder = new MediaRecorder(recordingStream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: recordingSettings.videoBitrate, audioBitsPerSecond: recordingSettings.audioBitrate });
+      // Record the camera stream directly. Avoid a per-frame canvas copy on
+      // mobile devices, which can create sustained CPU/GPU and memory pressure.
+      recorder = new MediaRecorder(stream, { ...(mimeType ? { mimeType } : {}), videoBitsPerSecond: recordingSettings.videoBitrate, audioBitsPerSecond: recordingSettings.audioBitrate });
     } catch {
       setError('This browser cannot start a supported video recorder.');
       continueRef.current = false;
@@ -241,7 +215,6 @@ function App() {
       if (event.data.size > 0) chunks.push(event.data);
     };
     recorder.onerror = () => {
-      if (orientationFrame) window.cancelAnimationFrame(orientationFrame);
       setError('The browser reported a recording error.');
       continueRef.current = false;
       setIsRecording(false);
@@ -249,7 +222,6 @@ function App() {
       streamRef.current = null;
     };
     recorder.onstop = () => {
-      if (orientationFrame) window.cancelAnimationFrame(orientationFrame);
       const blob = new Blob(chunks, { type: recorder.mimeType || 'video/webm' });
       const durationSeconds = Math.max(1, Math.round((Date.now() - segmentStartedAt) / 1000));
       const id = `web-recording-${segmentStartedAt}-${segmentNumber}`;
