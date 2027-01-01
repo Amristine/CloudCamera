@@ -9,20 +9,11 @@ const SEGMENT_SECONDS = 30;
 const DEFAULT_RECORDING_SETTINGS = { resolution: '720p', frameRate: 30, videoBitrate: 4000000, audioBitrate: 96000 };
 type RecordingSettings = typeof DEFAULT_RECORDING_SETTINGS;
 
-function RecordingThumbnail({ id, onOpen }: { id: string; onOpen: () => void }) {
-  const [url, setUrl] = useState('');
-  useEffect(() => {
-    let active = true;
-    let objectUrl = '';
-    void getRecording(id).then((recording) => {
-      if (!recording || !active) return;
-      objectUrl = URL.createObjectURL(recording.blob);
-      setUrl(objectUrl);
-    });
-    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [id]);
+function RecordingThumbnail({ onOpen }: { id: string; onOpen: () => void }) {
+  // Keep the library lightweight: do not decode every saved video just to
+  // render a thumbnail while the user scrolls through the list.
   return <button className="recording-thumbnail" onClick={onOpen} aria-label="Preview recording">
-    {url ? <video src={url} muted playsInline preload="metadata" onLoadedMetadata={(event) => { const element = event.currentTarget; if (element.duration > 0) element.currentTime = Math.min(0.1, element.duration / 2); }} /> : <span>▶</span>}
+    <span>▶</span>
     <span className="thumbnail-play">▶</span>
   </button>;
 }
@@ -276,6 +267,15 @@ function App() {
       if (continueRef.current) {
         window.setTimeout(() => startSegment(), 150);
       } else {
+        // Release camera and microphone only after the recorder has flushed
+        // the final segment. This avoids truncating the last dataavailable event.
+        streamRef.current?.getTracks().forEach((track) => track.stop());
+        streamRef.current = null;
+        if (videoRef.current) {
+          videoRef.current.pause();
+          videoRef.current.srcObject = null;
+        }
+        setHasCameraPreview(false);
         setIsRecording(false);
         setMessage('Recording stopped. Your segments are saved on this device.');
       }
@@ -336,14 +336,19 @@ function App() {
     continueRef.current = false;
     const recorder = recorderRef.current;
     if (recorder?.state === 'recording') {
+      // Let MediaRecorder flush its final data before releasing the camera.
       recorder.stop();
       setMessage('Finishing the current segment…');
-    } else {
-      setIsRecording(false);
+      return;
     }
     streamRef.current?.getTracks().forEach((track) => track.stop());
     streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
     setHasCameraPreview(false);
+    setIsRecording(false);
   };
 
   const downloadRecording = async (id: string) => {
@@ -510,25 +515,20 @@ function App() {
         throw new Error('Camera access is not supported by this browser.');
       }
 
-      // While recording, acquire the next stream before ending the current
-      // segment so the recorder can continue without a gap.
+      // Do not open two camera devices at once on mobile. Acquiring the
+      // second camera while the first is recording can exhaust camera/encoder
+      // resources and make some phones unresponsive. Stop cleanly, then let
+      // the user restart with the selected camera.
       if (isRecording && recorderRef.current?.state === 'recording') {
-        const nextStream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: nextFacingMode }, width: { ideal: recordingSettings.resolution === '1080p' ? 1920 : 1280 }, height: { ideal: recordingSettings.resolution === '1080p' ? 1080 : 720 }, frameRate: { ideal: recordingSettings.frameRate, max: recordingSettings.frameRate } },
-          audio: true,
-        });
-        const nextTrack = nextStream.getVideoTracks()[0];
-        if (currentDeviceId && nextTrack?.getSettings().deviceId === currentDeviceId) {
-          nextStream.getTracks().forEach((track) => track.stop());
-          throw new Error('Android Chrome selected the current camera again. Stop recording, then switch cameras.');
-        }
-        pendingStreamRef.current = nextStream;
+        continueRef.current = false;
         setFacingMode(nextFacingMode);
-        setMessage('Switching camera… recording will continue in a new segment.');
+        setMessage('Stopping safely before switching cameras. Tap Start recording to continue with the other camera.');
         recorderRef.current.stop();
+        setIsSwitchingCamera(false);
         return;
       }
 
+      /* previous simultaneous-camera switching path removed */
       // Android Chrome may reject a second getUserMedia request with
       // "Could not start video source" while the previous camera is active.
       // Detach and release the old stream before opening the other camera.
