@@ -101,6 +101,16 @@ function App() {
   }, [failedUploadIds]);
 
   useEffect(() => {
+    if (!selectedRecording) {
+      setSelectedRecordingUrl('');
+      return;
+    }
+    const url = URL.createObjectURL(selectedRecording.blob);
+    setSelectedRecordingUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [selectedRecording]);
+
+  useEffect(() => {
     let active = true;
     const checkStorage = async () => {
       if (!navigator.storage?.estimate) return;
@@ -148,6 +158,9 @@ function App() {
     if (!isRecording || !stream) return;
     const videoTrack = stream.getVideoTracks()[0];
     const onEnded = () => {
+      // A normal user stop also ends the camera track. Only report an
+      // interruption while the recorder is meant to keep running.
+      if (!continueRef.current) return;
       continueRef.current = false;
       if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
       setError('Camera was interrupted or permission was revoked. Your completed segments remain saved.');
@@ -356,7 +369,7 @@ function App() {
       anchor.href = url;
       anchor.download = `cloudcamera-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}${recording.mimeType.includes('mp4') ? '.mp4' : '.webm'}`;
       anchor.click();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Could not download this recording.');
     }
