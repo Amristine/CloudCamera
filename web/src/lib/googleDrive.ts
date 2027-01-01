@@ -117,11 +117,11 @@ export async function uploadRecordingToDrive(
   };
   const boundary = 'cloudcamera_upload_boundary';
   const body = new Blob([
-    `--${boundary}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n`,
+    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
     JSON.stringify(metadata),
-    `\\r\\n--${boundary}\\r\\nContent-Type: ${recording.mimeType || 'application/octet-stream'}\\r\\n\\r\\n`,
+    `\r\n--${boundary}\r\nContent-Type: ${recording.mimeType || 'application/octet-stream'}\r\n\r\n`,
     recording.blob,
-    `\\r\\n--${boundary}--`,
+    `\r\n--${boundary}--`,
   ]);
   return await new Promise<string>((resolve, reject) => {
     const request = new XMLHttpRequest();
