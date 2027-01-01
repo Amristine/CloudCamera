@@ -22,7 +22,7 @@ function RecordingThumbnail({ id, onOpen }: { id: string; onOpen: () => void }) 
     return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [id]);
   return <button className="recording-thumbnail" onClick={onOpen} aria-label="Preview recording">
-    {url ? <video src={url} muted playsInline preload="metadata" /> : <span>▶</span>}
+    {url ? <video src={url} muted playsInline preload="metadata" onLoadedMetadata={(event) => { const element = event.currentTarget; if (element.duration > 0) element.currentTime = Math.min(0.1, element.duration / 2); }} /> : <span>▶</span>}
     <span className="thumbnail-play">▶</span>
   </button>;
 }
@@ -234,7 +234,7 @@ function App() {
     window.setTimeout(() => {
       if (recorder.state === 'recording') recorder.stop();
     }, SEGMENT_SECONDS * 1000);
-  }, [refreshRecordings]);
+  }, [refreshRecordings, recordingSettings]);
 
   const startRecording = async () => {
     if (isStarting || isRecording) return;
@@ -392,8 +392,9 @@ function App() {
         recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
         recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
       });
-      video.currentTime = trimStart;
-      await new Promise<void>((resolve) => { video.onseeked = () => resolve(); });
+      if (trimStart > 0) {
+        await new Promise<void>((resolve) => { video.onseeked = () => resolve(); video.currentTime = trimStart; });
+      }
       recorder.start();
       await video.play();
       await new Promise<void>((resolve) => {
