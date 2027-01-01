@@ -40,15 +40,30 @@ export async function saveRecording(recording: LocalRecording): Promise<void> {
 
 export async function listRecordings(): Promise<Omit<LocalRecording, 'blob'>[]> {
   const database = await openDatabase();
-  const records = await new Promise<LocalRecording[]>((resolve, reject) => {
-    const request = database.transaction(STORE_NAME, 'readonly').objectStore(STORE_NAME).getAll();
-    request.onsuccess = () => resolve(request.result as LocalRecording[]);
-    request.onerror = () => reject(request.error ?? new Error('Could not read recordings.'));
-  });
-  database.close();
-  return records
-    .map(({ blob: _blob, ...metadata }) => metadata)
-    .sort((a, b) => b.createdAt - a.createdAt);
+  try {
+    // Iterate one record at a time instead of getAll(), which clones every
+    // video Blob into memory just to build the library metadata list.
+    const records = await new Promise<Omit<LocalRecording, 'blob'>[]>((resolve, reject) => {
+      const transaction = database.transaction(STORE_NAME, 'readonly');
+      const request = transaction.objectStore(STORE_NAME).openCursor();
+      const metadata: Omit<LocalRecording, 'blob'>[] = [];
+      request.onsuccess = () => {
+        const cursor = request.result;
+        if (!cursor) {
+          resolve(metadata);
+          return;
+        }
+        const { blob: _blob, ...item } = cursor.value as LocalRecording;
+        metadata.push(item);
+        cursor.continue();
+      };
+      request.onerror = () => reject(request.error ?? new Error('Could not read recordings.'));
+      transaction.onabort = () => reject(transaction.error ?? new Error('Could not read recordings.'));
+    });
+    return records.sort((a, b) => b.createdAt - a.createdAt);
+  } finally {
+    database.close();
+  }
 }
 
 export async function getRecording(id: string): Promise<LocalRecording | undefined> {
