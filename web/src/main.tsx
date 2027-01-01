@@ -63,6 +63,15 @@ function App() {
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('environment');
   const [driveConnected, setDriveConnected] = useState(isGoogleDriveConnected());
   const driveConnectedRef = useRef(isGoogleDriveConnected());
+  const [backupMode, setBackupMode] = useState<'automatic' | 'manual'>(() => localStorage.getItem('cloudcamera-backup-mode') === 'manual' ? 'manual' : 'automatic');
+  const [storageWarning, setStorageWarning] = useState('');
+  const [screenAwake, setScreenAwake] = useState(false);
+  const [isFullscreen, setIsFullscreen] = useState(false);
+  const cameraPanelRef = useRef<HTMLElement>(null);
+  const wakeLockRef = useRef<WakeLockSentinel | null>(null);
+  const [failedUploadIds, setFailedUploadIds] = useState<string[]>(() => {
+    try { return JSON.parse(localStorage.getItem('cloudcamera-failed-uploads') || '[]') as string[]; } catch { return []; }
+  });
   const [driveBusy, setDriveBusy] = useState(false);
   const [showConnectGate, setShowConnectGate] = useState(false);
   const [uploadingIds, setUploadingIds] = useState<string[]>([]);
@@ -92,6 +101,85 @@ function App() {
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
   }, [refreshRecordings]);
+
+  useEffect(() => {
+    localStorage.setItem('cloudcamera-backup-mode', backupMode);
+  }, [backupMode]);
+
+  useEffect(() => {
+    localStorage.setItem('cloudcamera-failed-uploads', JSON.stringify(failedUploadIds));
+  }, [failedUploadIds]);
+
+  useEffect(() => {
+    let active = true;
+    const checkStorage = async () => {
+      if (!navigator.storage?.estimate) return;
+      try {
+        const estimate = await navigator.storage.estimate();
+        if (!active || !estimate.quota || estimate.usage === undefined) return;
+        const free = estimate.quota - estimate.usage;
+        setStorageWarning(free < 500 * 1024 * 1024 ? 'Device storage is running low. Download or delete recordings to free space.' : '');
+      } catch { /* Storage estimates are optional and browser-dependent. */ }
+    };
+    void checkStorage();
+    const timer = window.setInterval(() => void checkStorage(), 60000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, []);
+
+  useEffect(() => {
+    if (!isRecording) {
+      void wakeLockRef.current?.release().catch(() => undefined);
+      wakeLockRef.current = null;
+      setScreenAwake(false);
+      return;
+    }
+    let active = true;
+    const requestLock = async () => {
+      if (!('wakeLock' in navigator)) return;
+      try {
+        wakeLockRef.current = await navigator.wakeLock.request('screen');
+        if (active) setScreenAwake(true);
+        wakeLockRef.current.addEventListener('release', () => setScreenAwake(false));
+      } catch { setScreenAwake(false); }
+    };
+    void requestLock();
+    const onVisibility = () => { if (document.visibilityState === 'visible' && active) void requestLock(); };
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
+      void wakeLockRef.current?.release().catch(() => undefined);
+      wakeLockRef.current = null;
+    };
+  }, [isRecording]);
+
+  useEffect(() => {
+    const stream = streamRef.current;
+    if (!isRecording || !stream) return;
+    const videoTrack = stream.getVideoTracks()[0];
+    const onEnded = () => {
+      continueRef.current = false;
+      if (recorderRef.current?.state === 'recording') recorderRef.current.stop();
+      setError('Camera was interrupted or permission was revoked. Your completed segments remain saved.');
+      setMessage('Recording paused because the camera became unavailable.');
+    };
+    const onMute = () => setMessage('Camera temporarily interrupted. Waiting for it to resume…');
+    const onUnmute = () => setMessage('Camera resumed. Recording continues.');
+    videoTrack?.addEventListener('ended', onEnded);
+    videoTrack?.addEventListener('mute', onMute);
+    videoTrack?.addEventListener('unmute', onUnmute);
+    return () => {
+      videoTrack?.removeEventListener('ended', onEnded);
+      videoTrack?.removeEventListener('mute', onMute);
+      videoTrack?.removeEventListener('unmute', onUnmute);
+    };
+  }, [isRecording]);
+
+  useEffect(() => {
+    const onFullscreen = () => setIsFullscreen(Boolean(document.fullscreenElement));
+    document.addEventListener('fullscreenchange', onFullscreen);
+    return () => document.removeEventListener('fullscreenchange', onFullscreen);
+  }, []);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -177,15 +265,17 @@ function App() {
         void saveRecording(savedRecording).then(async () => {
           await refreshRecordings();
           // Upload each segment once. The uploaded marker is persisted in IndexedDB.
-          if (driveConnectedRef.current && !uploadingIdsRef.current.has(id)) {
+          if (driveConnectedRef.current && backupMode === 'automatic' && !uploadingIdsRef.current.has(id)) {
             uploadingIdsRef.current.add(id);
             setUploadingIds((current) => [...current, id]);
             try {
               const driveLink = await uploadRecordingToDrive(savedRecording, (percent) => setUploadProgress((current) => ({ ...current, [id]: percent })));
               const driveFileId = driveLink;
               await markRecordingUploaded(id, driveFileId);
+              setFailedUploadIds((current) => current.filter((item) => item !== id));
               setMessage('Segment saved locally and uploaded to Google Drive.');
             } catch (cause) {
+              setFailedUploadIds((current) => [...new Set([...current, id])]);
               setError(cause instanceof Error ? cause.message : 'Automatic Google Drive upload failed. Reconnect Drive and retry this segment.');
               setMessage('Segment saved locally. Google Drive upload needs attention.');
             } finally {
@@ -322,6 +412,23 @@ function App() {
     }
   };
 
+  const syncPendingRecordings = async () => {
+    if (!driveConnectedRef.current) { setShowConnectGate(true); return; }
+    const pending = recordings.filter((item) => !item.driveFileId);
+    for (const item of pending) await uploadToDrive(item.id);
+    await refreshRecordings();
+  };
+
+  const toggleFullscreen = async () => {
+    const target = cameraPanelRef.current;
+    if (!target) return;
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else if (target.requestFullscreen) await target.requestFullscreen();
+      else setError('Fullscreen camera mode is not supported by this browser.');
+    } catch { setError('Could not enter fullscreen mode.'); }
+  };
+
   const uploadToDrive = async (id: string) => {
     if (uploadingIdsRef.current.has(id)) return;
     const existing = await getRecording(id);
@@ -338,12 +445,14 @@ function App() {
       const link = await uploadRecordingToDrive(recording, (percent) => setUploadProgress((current) => ({ ...current, [id]: percent })));
       const driveFileId = link;
       await markRecordingUploaded(id, driveFileId);
+      setFailedUploadIds((current) => current.filter((item) => item !== id));
       await refreshRecordings();
       driveConnectedRef.current = true;
       setDriveConnected(true);
       setMessage('Uploaded to your Google Drive.');
       window.open(link, '_blank', 'noopener,noreferrer');
     } catch (cause) {
+      setFailedUploadIds((current) => [...new Set([...current, id])]);
       setError(cause instanceof Error ? cause.message : 'Google Drive upload failed.');
     } finally {
       uploadingIdsRef.current.delete(id);
@@ -538,26 +647,33 @@ function App() {
         <section className="page-heading">
           <div><h1>Camera</h1><p>Record a video and save it to your library.</p></div>
         </section>
-        <section className="camera-panel" aria-label="Camera recorder">
+        <section className="camera-panel" aria-label="Camera recorder" ref={cameraPanelRef}>
           <div className="preview-frame">
             <video ref={videoRef} autoPlay muted playsInline />
             {!hasCameraPreview && <div className="preview-placeholder"><div className="lens-mark"><span /></div><strong>Camera preview</strong><span>Your camera will appear here.</span></div>}
             {isRecording && <div className="recording-timer"><span />{formatTime(elapsed)}</div>}
+          </div>
+          <div className="mobile-camera-tools">
+            <button className="camera-tool" onClick={() => void toggleFullscreen()}>{isFullscreen ? 'Exit full screen' : 'Full-screen camera'}</button>
+            {isRecording && <span className="wake-status">{screenAwake ? 'Screen staying awake' : 'Keep-awake unavailable'}</span>}
           </div>
           <div className="control-bar">
             <button className="camera-switch" onClick={switchCamera} disabled={isStarting || isSwitchingCamera}><span className="switch-icon">↻</span> {isSwitchingCamera ? "Switching…" : facingMode === "environment" ? "Use front camera" : "Use back camera"}</button>
             <div className="record-actions"><button className={isRecording ? "record-button is-recording" : "record-button"} onClick={isRecording ? stopRecording : startRecording} disabled={isStarting}><span className="record-button-icon" />{isStarting ? "Starting…" : isRecording ? "Stop recording" : "Start recording"}</button><div className="settings-wrap"><button className="settings-button" type="button" aria-expanded={showRecordingSettings} aria-controls="recording-settings" onClick={() => setShowRecordingSettings((open) => !open)} disabled={isRecording || isStarting}>⚙ Settings</button>{showRecordingSettings && <div className="settings-popover" id="recording-settings"><div className="settings-heading"><strong>Recording settings</strong><button type="button" className="settings-reset" onClick={resetRecordingSettings}>Reset</button></div><label>Resolution<select value={recordingSettings.resolution} onChange={(event) => setRecordingSettings((current) => ({ ...current, resolution: event.target.value as RecordingSettings["resolution"] }))}><option value="720p">720p · HD</option><option value="1080p">1080p · Full HD</option></select></label><label>Frame rate<select value={recordingSettings.frameRate} onChange={(event) => setRecordingSettings((current) => ({ ...current, frameRate: Number(event.target.value) }))}><option value={24}>24 FPS</option><option value={30}>30 FPS</option><option value={60}>60 FPS</option></select></label><label>Video quality<select value={recordingSettings.videoBitrate} onChange={(event) => setRecordingSettings((current) => ({ ...current, videoBitrate: Number(event.target.value) }))}><option value={4000000}>Standard · 4 Mbps</option><option value={8000000}>High · 8 Mbps</option><option value={12000000}>Very high · 12 Mbps</option></select></label><label>Audio quality<select value={recordingSettings.audioBitrate} onChange={(event) => setRecordingSettings((current) => ({ ...current, audioBitrate: Number(event.target.value) }))}><option value={96000}>96 kbps</option><option value={128000}>128 kbps</option><option value={192000}>192 kbps</option></select></label><p>Changes apply to your next recording.</p></div>}</div></div>
           </div>
           {error && <p className="error-line" role="alert">{error}</p>}
+          {storageWarning && <p className="storage-warning" role="status">{storageWarning}</p>}
           <p className="camera-feedback">{message}</p>
         </section>
         <section className="simple-storage">
-          <div><strong>Google Drive</strong><span>{driveConnected ? "Connected. New recordings upload automatically." : "Connect to back up new recordings automatically."}</span></div>
-          <button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect" : "Connect"}</button>
+          <div><strong>Google Drive</strong><span>{driveConnected ? 'Connected for this session. Google may ask you to reconnect after a refresh.' : 'Connect to back up your recordings.'}</span>
+            <label className="backup-mode">Backup mode<select value={backupMode} onChange={(event) => setBackupMode(event.target.value as 'automatic' | 'manual')}><option value="automatic">Automatic backup</option><option value="manual">Manual backup</option></select></label>
+          </div>
+          <div className="drive-buttons"><button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect" : "Connect"}</button><button className="drive-action sync-button" onClick={() => void syncPendingRecordings()} disabled={!driveConnected || uploadingIds.length > 0}>Sync pending</button></div>
         </section>
         <section className="library-section">
           <div className="library-header"><div><h2>Your recordings <span className="recording-count">{recordings.length}</span></h2></div></div>
-          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><RecordingThumbnail id={recording.id} onOpen={() => void openRecording(recording.id)} /><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : uploadingIds.includes(recording.id) ? `Uploading ${uploadProgress[recording.id] ?? 0}%` : "On device"}</span><div className="recording-actions"><button className="text-button" onClick={() => void openRecording(recording.id)}>Preview / trim</button><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload / retry"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div>{uploadingIds.includes(recording.id) && <div className="upload-progress"><span style={{width:`${uploadProgress[recording.id] ?? 0}%`}} /></div>}</article>)}</div>}
+          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><RecordingThumbnail id={recording.id} onOpen={() => void openRecording(recording.id)} /><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : uploadingIds.includes(recording.id) ? `Uploading ${uploadProgress[recording.id] ?? 0}%` : failedUploadIds.includes(recording.id) ? "Upload failed · retry" : "Pending backup"}</span><div className="recording-actions"><button className="text-button" onClick={() => void openRecording(recording.id)}>Preview / trim</button><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload / retry"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div>{uploadingIds.includes(recording.id) && <div className="upload-progress"><span style={{width:`${uploadProgress[recording.id] ?? 0}%`}} /></div>}</article>)}</div>}
         </section>
       </div>
       <footer className="app-footer"><span>© CloudCamera</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
