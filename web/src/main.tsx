@@ -530,7 +530,7 @@ function App() {
       <header className="topbar">
         <a className="brand" href="/" aria-label="CloudCamera home">
           <span className="brand-mark" aria-hidden="true"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span>
-          <span className="brand-name">cloudcamera</span>
+          <span className="brand-copy"><span className="brand-name">cloudcamera</span><span className="brand-tagline">For moments that mattered more.</span></span>
         </a>
         <div className="topbar-right"><span className={driveConnected ? "connection-state is-connected" : "connection-state"}><span className="state-dot" />{driveConnected ? "Drive connected" : "Drive not connected"}</span></div>
       </header>
