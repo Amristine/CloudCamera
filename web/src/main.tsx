@@ -9,7 +9,7 @@ const SEGMENT_SECONDS = 30;
 const DEFAULT_RECORDING_SETTINGS = { resolution: '720p', frameRate: 30, videoBitrate: 4000000, audioBitrate: 96000 };
 type RecordingSettings = typeof DEFAULT_RECORDING_SETTINGS;
 
-function RecordingThumbnail({ onOpen }: { id: string; onOpen: () => void }) {
+function RecordingThumbnail({ onOpen }: { onOpen: () => void }) {
   // Keep the library lightweight: do not decode every saved video just to
   // render a thumbnail while the user scrolls through the list.
   return <button className="recording-thumbnail" onClick={onOpen} aria-label="Preview recording">
@@ -34,7 +34,6 @@ function App() {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const activeFacingModeRef = useRef<'user' | 'environment'>('environment');
-  const pendingStreamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const continueRef = useRef(false);
   const segmentStartedAtRef = useRef(0);
@@ -251,19 +250,6 @@ function App() {
           setError(cause instanceof Error ? cause.message : 'Could not save this segment locally.');
         });
       }
-      const pendingStream = pendingStreamRef.current;
-      if (pendingStream) {
-        pendingStreamRef.current = null;
-        streamRef.current?.getTracks().forEach((track) => track.stop());
-        streamRef.current = pendingStream;
-        const pendingFacingMode = pendingStream.getVideoTracks()[0]?.getSettings().facingMode;
-        activeFacingModeRef.current = pendingFacingMode === 'user' || pendingFacingMode === 'environment' ? pendingFacingMode : (activeFacingModeRef.current === 'user' ? 'environment' : 'user');
-        if (videoRef.current) {
-          videoRef.current.srcObject = pendingStream;
-          void videoRef.current.play().catch(() => setError('Camera switched, but the preview could not restart.'));
-        }
-        setMessage('Camera switched. Recording continues.');
-      }
       if (continueRef.current) {
         window.setTimeout(() => startSegment(), 150);
       } else {
@@ -281,7 +267,17 @@ function App() {
       }
     };
     recorderRef.current = recorder;
-    recorder.start();
+    try {
+      recorder.start();
+    } catch (cause) {
+      continueRef.current = false;
+      streamRef.current?.getTracks().forEach((track) => track.stop());
+      streamRef.current = null;
+      setHasCameraPreview(false);
+      setIsRecording(false);
+      setError(cause instanceof Error ? cause.message : 'The browser could not start video encoding.');
+      return;
+    }
     window.setTimeout(() => {
       if (recorder.state === 'recording') recorder.stop();
     }, SEGMENT_SECONDS * 1000);
@@ -645,7 +641,7 @@ function App() {
         </section>
         <section className="library-section">
           <div className="library-header"><div><h2>Your recordings <span className="recording-count">{recordings.length}</span></h2></div></div>
-          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><RecordingThumbnail id={recording.id} onOpen={() => void openRecording(recording.id)} /><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : uploadingIds.includes(recording.id) ? `Uploading ${uploadProgress[recording.id] ?? 0}%` : failedUploadIds.includes(recording.id) ? "Upload failed · retry" : "Pending backup"}</span><div className="recording-actions"><button className="text-button" onClick={() => void openRecording(recording.id)}>Preview / trim</button><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload / retry"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div>{uploadingIds.includes(recording.id) && <div className="upload-progress"><span style={{width:`${uploadProgress[recording.id] ?? 0}%`}} /></div>}</article>)}</div>}
+          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><RecordingThumbnail onOpen={() => void openRecording(recording.id)} /><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : uploadingIds.includes(recording.id) ? `Uploading ${uploadProgress[recording.id] ?? 0}%` : failedUploadIds.includes(recording.id) ? "Upload failed · retry" : "Pending backup"}</span><div className="recording-actions"><button className="text-button" onClick={() => void openRecording(recording.id)}>Preview / trim</button><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload / retry"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div>{uploadingIds.includes(recording.id) && <div className="upload-progress"><span style={{width:`${uploadProgress[recording.id] ?? 0}%`}} /></div>}</article>)}</div>}
         </section>
       </div>
       <footer className="app-footer"><span>© CloudCamera</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
