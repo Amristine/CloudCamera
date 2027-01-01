@@ -103,26 +103,48 @@ async function getCloudoraFolder(token: string) {
   return (await created.json() as { id: string }).id;
 }
 
-export async function uploadRecordingToDrive(recording: { id: string; createdAt: number; mimeType: string; blob: Blob }) {
+export async function uploadRecordingToDrive(
+  recording: { id: string; createdAt: number; mimeType: string; blob: Blob },
+  onProgress?: (percent: number) => void,
+) {
   const token = await getAccessToken();
   const folderId = await getCloudoraFolder(token);
   const extension = recording.mimeType.includes('mp4') ? 'mp4' : 'webm';
   const metadata = {
-    name: `Cloudora-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}-${recording.id}.${extension}`,
+    name: `CloudCamera-${new Date(recording.createdAt).toISOString().replace(/[:.]/g, '-')}-${recording.id}.${extension}`,
     mimeType: recording.mimeType || 'application/octet-stream',
     parents: [folderId],
   };
-  const boundary = 'cloudora_upload_boundary';
+  const boundary = 'cloudcamera_upload_boundary';
   const body = new Blob([
-    `--${boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n`,
+    `--${boundary}\\r\\nContent-Type: application/json; charset=UTF-8\\r\\n\\r\\n`,
     JSON.stringify(metadata),
-    `\r\n--${boundary}\r\nContent-Type: ${recording.mimeType || 'application/octet-stream'}\r\n\r\n`,
+    `\\r\\n--${boundary}\\r\\nContent-Type: ${recording.mimeType || 'application/octet-stream'}\\r\\n\\r\\n`,
     recording.blob,
-    `\r\n--${boundary}--`,
+    `\\r\\n--${boundary}--`,
   ]);
-  const response = await driveRequest('https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink', {
-    method: 'POST', headers: { 'Content-Type': `multipart/related; boundary=${boundary}` }, body,
-  }, token);
-  const file = await response.json() as { id: string; webViewLink?: string };
-  return file.webViewLink ?? `https://drive.google.com/file/d/${file.id}/view`;
+  return await new Promise<string>((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', 'https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink');
+    request.setRequestHeader('Authorization', `Bearer ${token}`);
+    request.setRequestHeader('Content-Type', `multipart/related; boundary=${boundary}`);
+    request.upload.onprogress = (event) => {
+      if (event.lengthComputable) onProgress?.(Math.round((event.loaded / event.total) * 100));
+    };
+    request.onerror = () => reject(new Error('Network error while uploading to Google Drive. Retry when your connection is stable.'));
+    request.onabort = () => reject(new Error('Google Drive upload was cancelled.'));
+    request.onload = () => {
+      if (request.status < 200 || request.status >= 300) {
+        reject(new Error(`Google Drive upload failed (${request.status}). Reconnect Drive and retry.`));
+        return;
+      }
+      try {
+        const file = JSON.parse(request.responseText) as { id: string; webViewLink?: string };
+        resolve(file.webViewLink ?? `https://drive.google.com/file/d/${file.id}/view`);
+      } catch {
+        reject(new Error('Google Drive returned an invalid upload response.'));
+      }
+    };
+    request.send(body);
+  });
 }
