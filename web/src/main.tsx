@@ -647,10 +647,8 @@ function App() {
           <p className="camera-feedback">{message}</p>
         </section>
         <section className="simple-storage">
-          <div><strong>Google Drive</strong><span>{driveConnected ? 'Connected for this session. Google may ask you to reconnect after a refresh.' : 'Connect to back up your recordings.'}</span>
-            <label className="backup-mode">Backup mode<select value={backupMode} onChange={(event) => setBackupMode(event.target.value as 'automatic' | 'manual')}><option value="automatic">Automatic backup</option><option value="manual">Manual backup</option></select></label>
-          </div>
-          <div className="drive-buttons"><button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect" : "Connect"}</button><button className="drive-action sync-button" onClick={() => void syncPendingRecordings()} disabled={!driveConnected || uploadingIds.length > 0}>Sync pending</button></div>
+          <div><strong>Google Drive</strong><span>{driveConnected ? "Connected. New recordings upload automatically." : "Connect to back up new recordings automatically."}</span></div>
+          <button className="drive-action" onClick={() => void handleConnectDrive()} disabled={driveBusy}>{driveBusy ? "Connecting…" : driveConnected ? "Reconnect" : "Connect"}</button>
         </section>
         <section className="library-section">
           <div className="library-header"><div><h2>Your recordings <span className="recording-count">{recordings.length}</span></h2></div></div>
