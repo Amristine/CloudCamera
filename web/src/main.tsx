@@ -9,6 +9,24 @@ const SEGMENT_SECONDS = 30;
 const DEFAULT_RECORDING_SETTINGS = { resolution: '1080p', frameRate: 30, videoBitrate: 8000000, audioBitrate: 128000 };
 type RecordingSettings = typeof DEFAULT_RECORDING_SETTINGS;
 
+function RecordingThumbnail({ id, onOpen }: { id: string; onOpen: () => void }) {
+  const [url, setUrl] = useState('');
+  useEffect(() => {
+    let active = true;
+    let objectUrl = '';
+    void getRecording(id).then((recording) => {
+      if (!recording || !active) return;
+      objectUrl = URL.createObjectURL(recording.blob);
+      setUrl(objectUrl);
+    });
+    return () => { active = false; if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [id]);
+  return <button className="recording-thumbnail" onClick={onOpen} aria-label="Preview recording">
+    {url ? <video src={url} muted playsInline preload="metadata" /> : <span>▶</span>}
+    <span className="thumbnail-play">▶</span>
+  </button>;
+}
+
 function formatTime(seconds: number) {
   const mins = Math.floor(seconds / 60).toString().padStart(2, '0');
   const secs = Math.floor(seconds % 60).toString().padStart(2, '0');
@@ -47,7 +65,7 @@ function App() {
   const driveConnectedRef = useRef(isGoogleDriveConnected());
   const [driveBusy, setDriveBusy] = useState(false);
   const [showConnectGate, setShowConnectGate] = useState(false);
-  const [uploadingIds, setUploadingIds] = useState<string[]>([]);
+  const [uploadingIds, setUploadingIds] = useState<string[]>([]);\n  const [uploadProgress, setUploadProgress] = useState<Record<string, number>>({});\n  const [selectedRecording, setSelectedRecording] = useState<LocalRecording | null>(null);\n  const [trimStart, setTrimStart] = useState(0);\n  const [trimEnd, setTrimEnd] = useState(0);
   const uploadingIdsRef = useRef(new Set<string>());
 
   const resetRecordingSettings = () => setRecordingSettings(DEFAULT_RECORDING_SETTINGS);
@@ -68,7 +86,7 @@ function App() {
       continueRef.current = false;
       streamRef.current?.getTracks().forEach((track) => track.stop());
     };
-  }, [refreshRecordings, recordingSettings]);
+  }, [refreshRecordings]);
 
   useEffect(() => {
     if (!isRecording) return;
@@ -169,7 +187,7 @@ function App() {
             uploadingIdsRef.current.add(id);
             setUploadingIds((current) => [...current, id]);
             try {
-              const driveLink = await uploadRecordingToDrive(savedRecording);
+              const driveLink = await uploadRecordingToDrive(savedRecording, (percent) => setUploadProgress((current) => ({ ...current, [id]: percent })));
               const driveFileId = driveLink;
               await markRecordingUploaded(id, driveFileId);
               setMessage('Segment saved locally and uploaded to Google Drive.');
@@ -323,7 +341,7 @@ function App() {
     try {
       const recording = await getRecording(id);
       if (!recording) throw new Error('Recording not found on this device.');
-      const link = await uploadRecordingToDrive(recording);
+      const link = await uploadRecordingToDrive(recording, (percent) => setUploadProgress((current) => ({ ...current, [id]: percent })));
       const driveFileId = link;
       await markRecordingUploaded(id, driveFileId);
       await refreshRecordings();
@@ -336,6 +354,63 @@ function App() {
     } finally {
       uploadingIdsRef.current.delete(id);
       setUploadingIds((current) => current.filter((item) => item !== id));
+    }
+  };
+
+  const openRecording = async (id: string) => {
+    const recording = await getRecording(id);
+    if (recording) {
+      setSelectedRecording(recording);
+      setTrimStart(0);
+      setTrimEnd(recording.durationSeconds);
+    }
+  };
+
+  const downloadTrimmedRecording = async () => {
+    if (!selectedRecording) return;
+    const video = document.createElement('video') as HTMLVideoElement & { captureStream?: () => MediaStream };
+    const sourceUrl = URL.createObjectURL(selectedRecording.blob);
+    video.src = sourceUrl;
+    video.muted = false;
+    video.playsInline = true;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        video.onloadedmetadata = () => resolve();
+        video.onerror = () => reject(new Error('Could not open this video for trimming.'));
+      });
+      if (!video.captureStream || !window.MediaRecorder) throw new Error('Trimming is not supported in this browser. Try the latest Chrome or Edge.');
+      const stream = video.captureStream();
+      const chunks: BlobPart[] = [];
+      const mimeType = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'].find((type) => MediaRecorder.isTypeSupported(type));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const clip = new Promise<Blob>((resolve) => {
+        recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+        recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || 'video/webm' }));
+      });
+      video.currentTime = trimStart;
+      await new Promise<void>((resolve) => { video.onseeked = () => resolve(); });
+      recorder.start();
+      await video.play();
+      await new Promise<void>((resolve) => {
+        video.ontimeupdate = () => {
+          if (video.currentTime >= trimEnd) { video.pause(); if (recorder.state === 'recording') recorder.stop(); resolve(); }
+        };
+        video.onended = () => { if (recorder.state === 'recording') recorder.stop(); resolve(); };
+      });
+      const blob = await clip;
+      if (!blob.size) throw new Error('The trimmed clip could not be created.');
+      const outputUrl = URL.createObjectURL(blob);
+      const anchor = document.createElement('a');
+      anchor.href = outputUrl;
+      anchor.download = `cloudcamera-trimmed-${new Date(selectedRecording.createdAt).toISOString().replace(/[:.]/g, '-')}.webm`;
+      anchor.click();
+      window.setTimeout(() => URL.revokeObjectURL(outputUrl), 1000);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Could not trim this recording.');
+    } finally {
+      URL.revokeObjectURL(sourceUrl);
+      video.pause();
+      video.src = '';
     }
   };
 
@@ -487,11 +562,11 @@ function App() {
         </section>
         <section className="library-section">
           <div className="library-header"><div><h2>Your recordings <span className="recording-count">{recordings.length}</span></h2></div></div>
-          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><div className="recording-art"><span>▶</span></div><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : "On device"}</span><div className="recording-actions"><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div></article>)}</div>}
+          {isLoading ? <p className="empty-state">Loading recordings…</p> : recordings.length === 0 ? <div className="empty-state"><div><strong>No recordings yet</strong><span>Your saved videos will appear here.</span></div></div> : <div className="recording-list">{recordings.map((recording,index)=><article className="recording-row" key={recording.id}><RecordingThumbnail id={recording.id} onOpen={() => void openRecording(recording.id)} /><div className="recording-info"><strong>Recording {index+1}</strong><span>{new Date(recording.createdAt).toLocaleString()} · {formatTime(recording.durationSeconds)} · {formatSize(recording.sizeBytes)}</span></div><span className={recording.driveFileId ? "upload-tag uploaded" : "upload-tag"}>{recording.driveFileId ? "Uploaded" : uploadingIds.includes(recording.id) ? `Uploading ${uploadProgress[recording.id] ?? 0}%` : "On device"}</span><div className="recording-actions"><button className="text-button" onClick={() => void openRecording(recording.id)}>Preview / trim</button><button className="text-button" onClick={() => void downloadRecording(recording.id)}>Download</button><button className="text-button" disabled={uploadingIds.includes(recording.id)||Boolean(recording.driveFileId)} onClick={() => void uploadToDrive(recording.id)}>{uploadingIds.includes(recording.id)?"Uploading…":recording.driveFileId?"Uploaded":"Upload / retry"}</button><button className="text-button danger" onClick={() => void removeRecording(recording.id)}>Delete</button></div>{uploadingIds.includes(recording.id) && <div className="upload-progress"><span style={{width:`${uploadProgress[recording.id] ?? 0}%`}} /></div>}</article>)}</div>}
         </section>
       </div>
       <footer className="app-footer"><span>© CloudCamera</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
-      {showConnectGate && <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title"><div className="connect-gate-card"><button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close">×</button><div className="gate-brand"><span className="brand-mark"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span><span className="brand-name">cloudcamera</span></div><h2 id="connect-gate-title">Connect Google Drive</h2><p>Connect your account to back up your recordings automatically.</p><button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"}</button>{error && <p className="error-line" role="alert">{error}</p>}<button className="gate-back" onClick={() => setShowConnectGate(false)}>Cancel</button></div></div>}
+      {selectedRecording && <div className="preview-modal" role="dialog" aria-modal="true" aria-label="Recording preview"><div className="preview-modal-card"><div className="preview-modal-header"><strong>Preview and trim</strong><button className="gate-close" onClick={() => setSelectedRecording(null)} aria-label="Close preview">×</button></div><video className="recording-player" src={URL.createObjectURL(selectedRecording.blob)} controls playsInline /><div className="trim-controls"><label>Start <strong>{formatTime(trimStart)}</strong><input type="range" min={0} max={selectedRecording.durationSeconds} step={1} value={trimStart} onChange={(event) => setTrimStart(Math.min(Number(event.target.value), trimEnd - 1))} /></label><label>End <strong>{formatTime(trimEnd)}</strong><input type="range" min={1} max={selectedRecording.durationSeconds} step={1} value={trimEnd} onChange={(event) => setTrimEnd(Math.max(Number(event.target.value), trimStart + 1))} /></label><p>Selected clip: {formatTime(Math.max(0, trimEnd - trimStart))}</p></div><button className="gate-connect-button" onClick={() => void downloadTrimmedRecording()} disabled={trimEnd <= trimStart}>Export trimmed clip</button><p className="trim-note">The original recording stays unchanged. Trim export uses WebM in supported browsers.</p></div></div>}\n      {showConnectGate && <div className="connect-gate" role="dialog" aria-modal="true" aria-labelledby="connect-gate-title"><div className="connect-gate-card"><button className="gate-close" onClick={() => setShowConnectGate(false)} aria-label="Close">×</button><div className="gate-brand"><span className="brand-mark"><svg viewBox="0 0 32 32"><path d="M8 21.5h15.2a5.2 5.2 0 0 0 .2-10.4A7.8 7.8 0 0 0 8.7 13 4.4 4.4 0 0 0 8 21.5Z" /><path d="m12 17 3 3 6-7" /></svg></span><span className="brand-name">cloudcamera</span></div><h2 id="connect-gate-title">Connect Google Drive</h2><p>Connect your account to back up your recordings automatically.</p><button className="gate-connect-button" onClick={() => void handleGateConnect()} disabled={driveBusy}>{driveBusy ? "Connecting…" : "Connect Google Drive"}</button>{error && <p className="error-line" role="alert">{error}</p>}<button className="gate-back" onClick={() => setShowConnectGate(false)}>Cancel</button></div></div>}
     </main>
   );
 }
