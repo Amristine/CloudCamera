@@ -95,3 +95,18 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
 .trim-controls p,.trim-note{margin:0;color:var(--muted);font-size:12px}
 .preview-modal-card .gate-connect-button{width:100%}
 @media(max-width:600px){.recording-thumbnail{width:64px;height:48px;flex-basis:64px}.recording-actions{padding-left:0;flex-wrap:wrap}.preview-modal-card{padding:14px}}
+
+
+/* Mobile camera and backup controls */
+.mobile-camera-tools{display:flex;align-items:center;gap:10px;margin-top:10px}
+.camera-tool{min-height:46px;padding:0 16px;border:1px solid var(--line);border-radius:12px;background:#1b2437;color:var(--text);font-weight:600}
+.wake-status{color:var(--muted);font-size:12px}
+.storage-warning{margin:10px 4px 0;padding:10px 12px;border:1px solid #725a32;border-radius:10px;background:#332817;color:#ffd99a;font-size:13px;line-height:1.4}
+.backup-mode{display:grid;gap:5px;margin-top:10px;color:var(--muted);font-size:12px}
+.backup-mode select{height:36px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:#1a263b;color:var(--text)}
+.drive-buttons{display:flex;flex-direction:column;gap:8px}
+.sync-button{background:#1b2437}
+.camera-panel:fullscreen{width:100vw;height:100vh;padding:16px;border:0;border-radius:0;background:#05080f;display:flex;flex-direction:column;justify-content:center}
+.camera-panel:fullscreen .preview-frame{flex:1;min-height:0;aspect-ratio:auto}
+.camera-panel:fullscreen .preview-frame video{object-fit:contain}
+@media(max-width:600px){.mobile-camera-tools{justify-content:space-between}.camera-tool{flex:1}.simple-storage{align-items:stretch;flex-direction:column}.drive-buttons{display:grid;grid-template-columns:1fr 1fr}.drive-action{padding-inline:10px}.record-button,.settings-button,.camera-switch{min-height:54px}}
