@@ -313,7 +313,7 @@ function App() {
     window.setTimeout(() => {
       if (recorder.state === 'recording') recorder.stop();
     }, SEGMENT_SECONDS * 1000);
-  }, [refreshRecordings, recordingSettings]);
+  }, [refreshRecordings, recordingSettings, backupMode]);
 
   const startRecording = async () => {
     if (isStarting || isRecording) return;
