@@ -133,3 +133,20 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
     gap:20px;
   }
 }
+
+
+/* Search-friendly explanatory content below the recording tool */
+.seo-content{width:min(100% - 48px,1040px);margin:56px auto 24px;padding:34px;border:1px solid var(--line);border-radius:20px;background:linear-gradient(145deg,#101a2b,#0b111d)}
+.seo-content-inner{max-width:850px;margin:0 auto}
+.seo-eyebrow{margin:0 0 12px;color:var(--accent);font-size:11px;font-weight:800;letter-spacing:.16em}
+.seo-content h2{margin:0 0 14px;color:var(--text);font:600 clamp(24px,3vw,34px) var(--display);letter-spacing:-.03em}
+.seo-content p{color:var(--muted);font-size:14px;line-height:1.8}
+.seo-feature-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:26px 0 34px}
+.seo-feature-grid article{padding:18px;border:1px solid var(--line);border-radius:14px;background:#121e31}
+.seo-feature-grid h3,.seo-faq h3{margin:0 0 8px;color:var(--text);font-size:15px}
+.seo-feature-grid p{margin:0;font-size:13px}
+.seo-faq{padding-top:26px;border-top:1px solid var(--line)}
+.seo-faq h2{font-size:22px}
+.seo-faq h3{margin-top:20px}
+.seo-faq p{margin:0}
+@media(max-width:700px){.seo-content{width:calc(100% - 28px);margin-top:34px;padding:22px 18px}.seo-feature-grid{grid-template-columns:1fr;gap:10px}}
