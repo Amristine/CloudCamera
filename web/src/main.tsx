@@ -708,6 +708,11 @@ function App() {
               <h3>Where are my recordings saved?</h3>
               <p>Completed segments are saved in this browser on your device. If Google Drive is connected, CloudCamera can also upload those segments to your Drive account.</p>
             </div>
+            <nav className="seo-landing-links" aria-label="Explore CloudCamera recording guides">
+              <a href="/online-webcam-recorder/">Online webcam recorder</a>
+              <a href="/record-video-online/">Record video online</a>
+              <a href="/record-video-to-google-drive/">Record video to Google Drive</a>
+            </nav>
           </div>
         </section>
       <footer className="app-footer"><span>© CloudCamera</span><span>Have suggestions or feedback? <a className="support-email-link" href="https://mail.google.com/mail/u/0/?view=cm&amp;fs=1&amp;to=rajsinghtech9%40gmail.com" target="_blank" rel="noopener noreferrer">Email us</a>.</span><nav><a href="/privacy">Privacy</a><a href="/terms">Terms</a></nav></footer>
