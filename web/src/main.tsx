@@ -693,11 +693,11 @@ function App() {
           <div className="seo-content-inner">
             <p className="seo-eyebrow">BROWSER-BASED CAMERA TOOL</p>
             <h2 id="about-cloudcamera">Record videos online with CloudCamera</h2>
-            <p>CloudCamera is an online video recorder that lets you record with a supported phone or computer camera directly in your browser. There is no desktop recording app to install. Connect your Google Drive account to back up completed video segments, while a local copy is kept in your browser's storage.</p>
+            <p>CloudCamera is an online video recorder that lets you record with a supported phone or computer camera directly in your browser. There is no desktop recording app to install. Connect and authorize Google Drive before recording. Completed video segments are saved in your browser's storage and uploaded to the connected Drive when internet is available.</p>
             <div className="seo-feature-grid">
-              <article><h3>Record from your browser</h3><p>Open the camera recorder, allow camera and microphone access, and start recording on a supported device.</p></article>
+              <article><h3>Record from your browser</h3><p>Connect Google Drive, allow camera and microphone access, and start recording on a supported device.</p></article>
               <article><h3>Keep a local recording</h3><p>Completed recording segments are saved on your device in the browser, so recording does not require a continuous internet connection.</p></article>
-              <article><h3>Back up to Google Drive</h3><p>Connect your own Google account to upload completed recordings. If a connection drops, pending uploads can retry when you are online again.</p></article>
+              <article><h3>Back up to Google Drive</h3><p>Connect and authorize your Google account before recording. If a connection drops, completed local segments can retry uploading when you are online again.</p></article>
             </div>
             <div className="seo-faq">
               <h2>Online video recorder — frequently asked questions</h2>
