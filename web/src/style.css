@@ -150,3 +150,8 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
 .seo-faq h3{margin-top:20px}
 .seo-faq p{margin:0}
 @media(max-width:700px){.seo-content{width:calc(100% - 28px);margin-top:34px;padding:22px 18px}.seo-feature-grid{grid-template-columns:1fr;gap:10px}}
+
+
+.seo-landing-links{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px;padding-top:20px;border-top:1px solid var(--line)}
+.seo-landing-links a{padding:9px 13px;border:1px solid var(--line);border-radius:999px;color:var(--accent);font-size:13px;text-decoration:none}
+.seo-landing-links a:hover{background:#1d2740;border-color:#465b85}
