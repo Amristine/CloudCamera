@@ -187,37 +187,3 @@ button{font:inherit;cursor:pointer;transition:background .15s,border-color .15s,
 @media(max-width:700px){.seo-content{width:100%;margin-top:40px;padding:22px 18px}.seo-faq{display:block}}
 @media(max-width:600px){.topbar{position:static}.preview-frame{max-height:none}.page-heading{padding:22px 0 16px}}
 .camera-panel:fullscreen .preview-frame{max-height:none}
-/* Premium light theme: neutral surfaces, one accent, red only for recording */
-:root{--bg:#f7f7f5;--panel:#fff;--line:#e6e6e2;--text:#111113;--muted:#64646b;--accent:#2547e5;--ink:#fff;--display:'Instrument Sans',system-ui,sans-serif;color-scheme:light}
-.app-shell{background:var(--bg)}
-.topbar{background:#f7f7f5e6}
-.brand-mark{background:var(--text)}
-.page-heading{padding:56px 0 32px}
-.page-heading h1{font-weight:600;font-size:clamp(40px,5vw,64px);letter-spacing:-.045em}
-.page-heading p{font-size:18px}
-.camera-panel,.library-section,.simple-storage{background:var(--panel);border-color:var(--line);box-shadow:0 1px 2px #1111130a,0 12px 32px -16px #11111326}
-.preview-frame{background:#0e0e10;color:#f5f5f5}.preview-frame .preview-placeholder>span{color:#a1a1a8}
-.lens-mark{border-color:#3a3a40}.lens-mark span{background:radial-gradient(circle at 35% 30%,#fff,#55555e 40%,#17171a)}
-.recording-timer{color:#fff}
-.record-button,.gate-connect-button,.drive-action,.camera-switch,.settings-button,.camera-tool{border-radius:10px;min-height:46px}
-.record-button,.gate-connect-button{background:var(--text);color:#fff;box-shadow:none}
-.record-button:hover:not(:disabled),.gate-connect-button:hover:not(:disabled){background:#2c2c31}
-.record-button:not(.is-recording){box-shadow:none}
-.record-button.is-recording,.record-button.is-recording:hover{background:#d93a30;color:#fff}.is-recording .record-button-icon{background:#fff}
-.camera-switch,.settings-button,.camera-tool{background:#fff;border:1px solid var(--line);color:var(--text)}
-.camera-switch:hover:not(:disabled),.settings-button:hover:not(:disabled),.gate-back:hover,.text-button:hover:not(:disabled),.settings-reset:hover,.seo-landing-links a:hover{background:#f0f0ed;border-color:#cfcfc9}
-.drive-action{background:var(--accent);color:#fff}.drive-action:hover:not(:disabled){background:#1a37c4;color:#fff}
-.icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.settings-button{display:inline-flex;align-items:center;justify-content:center;gap:8px}
-.settings-popover{background:#fff;box-shadow:0 20px 50px -12px #11111333}.settings-popover select{background:#fff;color:var(--text)}
-.recording-count{background:#eef0fd}
-.recording-art{background:#eeeeeb}
-.state-dot{background:#b4b4b0}.is-connected .state-dot{background:#17935a;box-shadow:0 0 0 4px #17935a1f}
-.upload-tag.uploaded{color:#137a4b}.text-button.danger,.error-line{color:#b42318}
-.storage-warning{background:#fff7e6;border-color:#f0d59a;color:#7a4f01}
-.connect-gate{background:#11111366}.connect-gate-card,.preview-modal-card{background:#fff;color:var(--text)}
-.seo-content{background:#fff}
-.seo-content h2{letter-spacing:-.035em}
-.seo-feature-grid article{background:var(--bg)}.seo-feature-grid article:hover{border-color:#cfcfc9}
-.app-footer a.support-email-link,.app-footer a.support-email-link:hover{color:var(--accent)}
-@media(max-width:600px){.page-heading{padding:28px 0 20px}.page-heading p{font-size:16px}}
